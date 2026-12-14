@@ -36,3 +36,7 @@
 *.dio
 
 /public/uploads
+
+# Plaintext secrets and local artifacts must never be committed
+/config/credentials.yml
+cookies.txt

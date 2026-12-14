@@ -36,7 +36,16 @@ class PostImageUploader < CarrierWave::Uploader::Base
   # Add an allowlist of extensions which are allowed to be uploaded.
   # For images you might use something like this:
   def extension_allowlist
-    %w(jpg jpeg gif png)
+    %w(jpg jpeg gif png webp)
+  end
+
+  # 拡張子だけでなくContent-Typeとサイズも確認する
+  def content_type_allowlist
+    [%r{\Aimage/}]
+  end
+
+  def size_range
+    1..(5 * 1024 * 1024)
   end
 
   # Override the filename of the uploaded files:

@@ -1,6 +1,7 @@
 class Api::V1::UsersController < ApplicationController
+  # 公開してよい項目だけを返す（メールアドレスや api_token は返さない）
   def index
-    users = User.all
+    users = User.order(:id).map(&:public_profile)
     render json: { users: users }
   end
 
@@ -32,13 +33,12 @@ class Api::V1::UsersController < ApplicationController
     # ゲーミフィケーション要素
     gamification_data = calculate_gamification_stats(user, posts)
     
+    # メールアドレスは本人にだけ返す
+    user_json = user.public_profile
+    user_json = user_json.merge(email: user.email) if current_user == user
+
     render json: {
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        remote_avatar_url: user.remote_avatar_url
-      },
+      user: user_json,
       statistics: {
         total_posts: total_posts,
         total_tags: total_tags,

@@ -1,5 +1,8 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from '@/utils/axiosConfig';
+import API_CONFIG from '@/config/api';
+import { exchangeLoginCode, removeCodeFromUrl } from '@/api/authApi';
 import styles from './Onboarding.module.scss';
 
 const Onboarding = () => {
@@ -9,105 +12,46 @@ const Onboarding = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
-  const location = useLocation();
+  // ログインコードは一度しか使えないので、StrictModeで効果が2回走っても処理は1回だけにする
+  const started = useRef(false);
 
   useEffect(() => {
-    // URLパラメータからユーザー情報を取得してLocalStorageに保存
-    const searchParams = new URLSearchParams(location.search);
-    const userParam = searchParams.get('user');
-    
-    if (userParam) {
-      try {
-        const userData = JSON.parse(atob(userParam));
-        localStorage.setItem('user', JSON.stringify(userData));
-      } catch (error) {
-        console.error('User data parsing error:', error);
+    if (started.current) return;
+    started.current = true;
+
+    const init = async () => {
+      // OAuthコールバックから来た場合は、一度きりのコードをユーザー情報と交換する
+      const code = new URLSearchParams(window.location.search).get('code');
+      removeCodeFromUrl();
+
+      if (code) {
+        try {
+          await exchangeLoginCode(code);
+        } catch {
+          navigate('/sign_in', { replace: true });
+          return;
+        }
       }
-    }
-    
-    fetchRepositories();
-  }, [location]);
+
+      if (!localStorage.getItem('mitsukuru_user')) {
+        navigate('/sign_in', { replace: true });
+        return;
+      }
+
+      await fetchRepositories();
+    };
+
+    init();
+  }, [navigate]);
 
   const fetchRepositories = async () => {
     try {
       setLoading(true);
       setError('');
-      
-      // URLパラメータまたはLocalStorageからユーザー情報を取得
-      const searchParams = new URLSearchParams(location.search);
-      const userParam = searchParams.get('user');
-      let userId = null;
-      
-      console.log('URL search:', location.search);
-      console.log('User param:', userParam);
-      
-      if (userParam) {
-        try {
-          const userData = JSON.parse(atob(userParam));
-          userId = userData.id;
-          console.log('Parsed user data:', userData);
-          console.log('User ID:', userId);
-        } catch (error) {
-          console.error('User data parsing error:', error);
-        }
-      }
-      
-      if (!userId) {
-        const storedUser = localStorage.getItem('user');
-        console.log('Stored user:', storedUser);
-        if (storedUser) {
-          const userData = JSON.parse(storedUser);
-          userId = userData.id;
-          console.log('User from localStorage:', userData);
-        }
-      }
-      
-      if (!userId) {
-        console.error('No user ID available');
-        setError('ユーザー情報が見つかりません');
-        return;
-      }
-      
-      console.log('Final user ID:', userId);
-      
-      const apiUrl = `http://localhost:3000/api/v1/onboarding/repositories?user_id=${userId}`;
-      console.log('Fetching from:', apiUrl);
-      
-      const response = await fetch(apiUrl, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include'
-      });
-      
-      console.log('Response status:', response.status);
-      
-      if (response.ok) {
-        const responseText = await response.text();
-        console.log('Response text:', responseText);
-        
-        try {
-          const data = JSON.parse(responseText);
-          setRepositories(data.repositories || []);
-        } catch (parseError) {
-          console.error('JSON parse error:', parseError);
-          console.error('Response was:', responseText);
-          setError('レスポンスの解析に失敗しました');
-        }
-      } else {
-        const responseText = await response.text();
-        console.error('Error response:', responseText);
-        try {
-          const errorData = JSON.parse(responseText);
-          setError(errorData.error || 'リポジトリの取得に失敗しました');
-        } catch {
-          setError('リポジトリの取得に失敗しました');
-        }
-      }
-    } catch (error) {
-      console.error('Repository fetch error:', error);
-      setError('ネットワークエラーが発生しました');
+      const res = await axios.get(`${API_CONFIG.baseURL}/api/v1/onboarding/repositories`);
+      setRepositories(res.data.repositories || []);
+    } catch (err) {
+      setError(err.response?.data?.error || 'リポジトリの取得に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -122,44 +66,16 @@ const Onboarding = () => {
     try {
       setSubmitting(true);
       setError('');
-
-      // ユーザーIDを取得
-      const searchParams = new URLSearchParams(location.search);
-      const userParam = searchParams.get('user');
-      let userId = null;
-      
-      if (userParam) {
-        try {
-          const userData = JSON.parse(atob(userParam));
-          userId = userData.id;
-        } catch (error) {
-          console.error('User data parsing error:', error);
-        }
-      }
-
-      const response = await fetch('http://localhost:3000/api/v1/onboarding/complete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({
-          repository: selectedRepo,
-          user_id: userId
-        })
+      await axios.post(`${API_CONFIG.baseURL}/api/v1/onboarding/complete`, {
+        repository: selectedRepo
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        console.log('Onboarding completed:', data);
-        navigate('/home');
-      } else {
-        const errorData = await response.json();
-        setError(errorData.error || 'オンボーディングの完了に失敗しました');
-      }
-    } catch (error) {
-      console.error('Onboarding completion error:', error);
-      setError('ネットワークエラーが発生しました');
+      // ローカルに保存したユーザー情報のオンボーディング状態も更新する
+      const stored = JSON.parse(localStorage.getItem('mitsukuru_user') || '{}');
+      localStorage.setItem('mitsukuru_user', JSON.stringify({ ...stored, onboarding_completed: true }));
+      navigate('/home');
+    } catch (err) {
+      setError(err.response?.data?.error || 'オンボーディングの完了に失敗しました');
     } finally {
       setSubmitting(false);
     }

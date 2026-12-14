@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2025_08_31_122302) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_14_120000) do
   create_table "authentications", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "provider", null: false
@@ -30,6 +30,17 @@ ActiveRecord::Schema[7.0].define(version: 2025_08_31_122302) do
     t.datetime "updated_at", null: false
     t.index ["post_id"], name: "index_comments_on_post_id"
     t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "login_codes", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "code_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "consumed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code_digest"], name: "index_login_codes_on_code_digest", unique: true
+    t.index ["user_id"], name: "index_login_codes_on_user_id"
   end
 
   create_table "messages", force: :cascade do |t|
@@ -123,6 +134,7 @@ ActiveRecord::Schema[7.0].define(version: 2025_08_31_122302) do
 
   add_foreign_key "comments", "posts"
   add_foreign_key "comments", "users"
+  add_foreign_key "login_codes", "users"
   add_foreign_key "messages", "users", column: "receiver_id"
   add_foreign_key "messages", "users", column: "sender_id"
   add_foreign_key "notifications", "users"

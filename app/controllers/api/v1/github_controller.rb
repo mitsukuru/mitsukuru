@@ -1,87 +1,58 @@
+require 'net/http'
+require 'uri'
+require 'json'
+
 class Api::V1::GithubController < ApplicationController
   before_action :require_login
 
+  # ログイン中のユーザー自身の公開リポジトリを返す。
+  # 以前はサーバー共通の GITHUB_TOKEN で /user/repos を呼んでいたため、
+  # どのユーザーにもトークン所有者（運営者）のリポジトリが見えていた。
   def repositories
-    begin
-      # 環境変数のGitHub設定を使用
-      github_token = ENV['GITHUB_TOKEN']
-      github_api_base_url = ENV['GITHUB_API_BASE_URL'] || 'https://api.github.com'
-      
-      unless github_token.present?
-        Rails.logger.error "GITHUB_TOKEN environment variable is not set"
-        render json: { 
-          error: 'GitHub設定エラー',
-          message: 'GitHub APIの設定が正しくありません。',
-        }, status: :internal_server_error
-        return
-      end
-
-      Rails.logger.info "Using environment variable GITHUB_TOKEN for API access"
-      Rails.logger.info "GitHub API Base URL: #{github_api_base_url}"
-
-      # GitHub APIを使用してリポジトリを取得
-      require 'net/http'
-      require 'uri'
-      require 'json'
-
-      uri = URI("#{github_api_base_url}/user/repos")
-      uri.query = URI.encode_www_form({
-        sort: 'updated',
-        per_page: 100,
-        type: 'owner'  # 自分が所有するリポジトリのみ
-      })
-
-      http = Net::HTTP.new(uri.host, uri.port)
-      http.use_ssl = true
-
-      request = Net::HTTP::Get.new(uri)
-      request['Authorization'] = "Bearer #{github_token}"
-      request['Accept'] = 'application/vnd.github.v3+json'
-      request['User-Agent'] = 'Mitsukuru-App'
-
-      Rails.logger.info "Making GitHub API request to: #{uri}"
-      response = http.request(request)
-      
-      if response.code == '200'
-        repositories = JSON.parse(response.body)
-        
-        # 必要な情報のみを抽出
-        repo_data = repositories.map do |repo|
-          {
-            id: repo['id'],
-            name: repo['name'],
-            full_name: repo['full_name'],
-            description: repo['description'],
-            html_url: repo['html_url'],
-            clone_url: repo['clone_url'],
-            ssh_url: repo['ssh_url'],
-            language: repo['language'],
-            stargazers_count: repo['stargazers_count'],
-            forks_count: repo['forks_count'],
-            updated_at: repo['updated_at'],
-            created_at: repo['created_at'],
-            private: repo['private'],
-            topics: repo['topics'] || []
-          }
-        end
-
-        render json: { repositories: repo_data }
-      else
-        Rails.logger.error "GitHub API Error: #{response.code} - #{response.body}"
-        render json: { error: 'GitHubリポジトリの取得に失敗しました' }, status: :bad_gateway
-      end
-
-    rescue StandardError => e
-      Rails.logger.error "Repository fetch error: #{e.message}"
-      render json: { error: 'リポジトリの取得中にエラーが発生しました' }, status: :internal_server_error
+    login = current_user.name
+    if login.blank?
+      render json: { error: 'GitHubのユーザー名が見つかりません' }, status: :unprocessable_entity
+      return
     end
-  end
 
-  private
+    uri = URI("https://api.github.com/users/#{ERB::Util.url_encode(login)}/repos")
+    uri.query = URI.encode_www_form(type: 'owner', sort: 'updated', per_page: 100)
 
-  def require_login
-    unless current_user
-      render json: { error: 'Authentication required' }, status: :unauthorized
+    request = Net::HTTP::Get.new(uri)
+    request['Accept'] = 'application/vnd.github+json'
+    request['User-Agent'] = 'Mitsukuru-App'
+    token = current_user.authentications.find_by(provider: 'github')&.access_token
+    request['Authorization'] = "Bearer #{token}" if token.present?
+
+    response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 10) do |http|
+      http.request(request)
     end
+
+    unless response.code == '200'
+      Rails.logger.error "GitHub API Error: #{response.code}"
+      render json: { error: 'GitHubリポジトリの取得に失敗しました' }, status: :bad_gateway
+      return
+    end
+
+    repo_data = JSON.parse(response.body).reject { |repo| repo['private'] }.map do |repo|
+      {
+        id: repo['id'],
+        name: repo['name'],
+        full_name: repo['full_name'],
+        description: repo['description'],
+        html_url: repo['html_url'],
+        language: repo['language'],
+        stargazers_count: repo['stargazers_count'],
+        forks_count: repo['forks_count'],
+        updated_at: repo['updated_at'],
+        created_at: repo['created_at'],
+        topics: repo['topics'] || []
+      }
+    end
+
+    render json: { repositories: repo_data }
+  rescue StandardError => e
+    Rails.logger.error "Repository fetch error: #{e.class}"
+    render json: { error: 'リポジトリの取得中にエラーが発生しました' }, status: :internal_server_error
   end
 end

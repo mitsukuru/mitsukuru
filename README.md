@@ -130,7 +130,17 @@ OPENAI_API_KEY=your_openai_api_key
 
 # セキュリティ
 SECRET_KEY_BASE=your_secret_key_base
+
+# フロントエンドのURL（OAuth後のリダイレクト先。省略時は http://localhost:5173）
+FRONTEND_URL=http://localhost:5173
+
+# GitHub OAuthのスコープ（省略時は公開情報とメールのみ: read:user user:email）
+# GITHUB_OAUTH_SCOPE=read:user user:email
 ```
+
+> **秘密情報はコミットしないでください。** GitHubのclient secretなどは `rails credentials:edit`（`config/credentials.yml.enc`）か環境変数で管理し、平文の `config/credentials.yml` は作らないでください。
+>
+> APIトークンの漏えいが疑われるときは `rails security:rotate_api_tokens` で全ユーザーのトークンを再発行できます（全員がログアウトされます）。
 
 ### GitHub OAuth アプリの設定
 1. GitHub Settings → Developer settings → OAuth Apps
