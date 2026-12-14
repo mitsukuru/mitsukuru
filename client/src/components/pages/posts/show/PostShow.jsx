@@ -18,9 +18,12 @@ import remarkGfm from 'remark-gfm';
 import Loading, { GitHubLoading } from '../../../common/Loading';
 import styles from './PostShow.module.scss';
 import { safeExternalUrl } from '@/utils/safeUrl';
+import ProductInfo from '@/components/features/ProductInfo';
+import useAuth from '@/hooks/useAuth';
 
 const PostShow = () => {
   const { id } = useParams();
+  const { user: currentUser } = useAuth();
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -253,6 +256,13 @@ const PostShow = () => {
               )}
             </div>
           )}
+
+          {/* プロダクトの種類とリンク（App Store／Webサービス） */}
+          <ProductInfo
+            post={post}
+            isOwner={Boolean(currentUser && post.user && currentUser.id === post.user.id)}
+            onUpdated={(updated) => setPost((prev) => ({ ...prev, ...updated, all_images: prev.all_images, user: prev.user }))}
+          />
         </div>
         
         {/* プロダクト画像 */}

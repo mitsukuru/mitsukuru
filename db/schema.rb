@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_14_130000) do
   create_table "authentications", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "provider", null: false
@@ -92,6 +92,12 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_120000) do
     t.string "repository_name"
     t.string "repository_url"
     t.text "repository_description"
+    t.string "product_type", default: "other", null: false
+    t.string "app_store_url"
+    t.string "app_store_id"
+    t.string "web_url"
+    t.index ["app_store_id"], name: "index_posts_on_app_store_id"
+    t.index ["product_type"], name: "index_posts_on_product_type"
     t.index ["user_id"], name: "index_posts_on_user_id"
   end
 
