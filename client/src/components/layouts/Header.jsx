@@ -2,7 +2,7 @@ import '@/App.css';
 import styles from './Header.module.scss';
 import logo from '@/assets/mitsukuru-removebg-preview.png';
 import { Link } from 'react-router-dom';
-import { SquarePen, User } from 'lucide-react';
+import { SquarePen, User, Stethoscope } from 'lucide-react';
 import Notification from '@/components/features/Notification';
 import useAuth from '@/hooks/useAuth';
 
@@ -29,6 +29,13 @@ const Header = () => {
         <ul>
           {isAuthenticated && user ? (
             <>
+              <li>
+                <Link to='/diagnosis' title="AI診断" aria-label="AI診断" className={styles.headerIconButton}>
+                  <div className={styles.iconWrapper}>
+                    <Stethoscope size={20} />
+                  </div>
+                </Link>
+              </li>
               <li>
                 <Link to='/posts/new' title="新規投稿" className={styles.headerIconButton}>
                   <div className={styles.iconWrapper}>
@@ -65,6 +72,7 @@ const Header = () => {
             </>
           ) : (
             <>
+              <li><Link to="/diagnosis">AI診断</Link></li>
               <li><Link to="/sign_in">ログイン</Link></li>
             </>
           )}

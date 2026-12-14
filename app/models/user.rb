@@ -9,6 +9,7 @@ class User < ApplicationRecord
   has_many :authentications, dependent: :destroy
   has_many :notifications, dependent: :destroy
   has_many :login_codes, dependent: :delete_all
+  has_many :diagnoses, dependent: :nullify
   accepts_nested_attributes_for :authentications
   
   # 未読通知数を取得

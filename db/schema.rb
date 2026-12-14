@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_14_130000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
   create_table "authentications", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "provider", null: false
@@ -30,6 +30,33 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_130000) do
     t.datetime "updated_at", null: false
     t.index ["post_id"], name: "index_comments_on_post_id"
     t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "diagnoses", force: :cascade do |t|
+    t.string "token", null: false
+    t.integer "post_id"
+    t.integer "user_id"
+    t.string "target_kind", null: false
+    t.string "target_key", null: false
+    t.string "target_url", null: false
+    t.string "status", default: "pending", null: false
+    t.string "error_message"
+    t.string "snapshot_key"
+    t.string "genre"
+    t.text "signals"
+    t.text "result"
+    t.string "ai_model"
+    t.boolean "ai_used", default: false, null: false
+    t.string "requester_digest"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id"], name: "index_diagnoses_on_post_id"
+    t.index ["requester_digest", "created_at"], name: "index_diagnoses_on_requester_digest_and_created_at"
+    t.index ["target_kind", "genre"], name: "index_diagnoses_on_target_kind_and_genre"
+    t.index ["target_kind", "target_key", "created_at"], name: "index_diagnoses_on_target_kind_and_target_key_and_created_at"
+    t.index ["token"], name: "index_diagnoses_on_token", unique: true
+    t.index ["user_id"], name: "index_diagnoses_on_user_id"
   end
 
   create_table "login_codes", force: :cascade do |t|
@@ -140,6 +167,8 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_130000) do
 
   add_foreign_key "comments", "posts"
   add_foreign_key "comments", "users"
+  add_foreign_key "diagnoses", "posts"
+  add_foreign_key "diagnoses", "users"
   add_foreign_key "login_codes", "users"
   add_foreign_key "messages", "users", column: "receiver_id"
   add_foreign_key "messages", "users", column: "sender_id"

@@ -1,0 +1,70 @@
+require 'net/http'
+require 'json'
+
+module Diagnostics
+  # 診断で外部からデータを取るときの通信。テストでは差し替えられるようにしている。
+  class Http
+    class FetchError < StandardError; end
+
+    USER_AGENT = 'MitsukuruDiagnosis/1.0 (+https://github.com/mitsukuru/mitsukuru)'.freeze
+    MAX_BODY_BYTES = 2 * 1024 * 1024
+    OPEN_TIMEOUT = 5
+    READ_TIMEOUT = 10
+
+    Response = Struct.new(:status, :headers, :body, :final_url, :elapsed_ms, keyword_init: true)
+
+    # 決まったAPI（Appleの公開エンドポイント）からJSONを取る
+    def get_json(url)
+      uri = URI(url)
+      request = Net::HTTP::Get.new(uri)
+      request['User-Agent'] = USER_AGENT
+      request['Accept'] = 'application/json'
+
+      response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https',
+                                 open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
+        http.request(request)
+      end
+      raise FetchError, "HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+
+      JSON.parse(response.body)
+    rescue JSON::ParserError
+      raise FetchError, '応答の形式が正しくありません'
+    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => e
+      raise FetchError, "通信エラー（#{e.class}）"
+    end
+
+    # ユーザーが指定したWebページを取る。
+    # 社内ネットワークやクラウドのメタデータなど、公開されていないアドレスには接続しない（SSRF対策）。
+    def get_web_page(url)
+      body = +''
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      response = SsrfFilter.get(
+        url,
+        max_redirects: 5,
+        headers: { 'User-Agent' => USER_AGENT, 'Accept' => 'text/html,application/xhtml+xml' },
+        http_options: { open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT }
+      ) do |res|
+        body = +''
+        res.read_body do |chunk|
+          body << chunk
+          raise FetchError, 'ページが大きすぎます（2MBまで）' if body.bytesize > MAX_BODY_BYTES
+        end
+      end
+      elapsed_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
+
+      Response.new(status: response.code.to_i, headers: response.each_header.to_h,
+                   body: body.force_encoding(Encoding::UTF_8).scrub, final_url: url, elapsed_ms: elapsed_ms)
+    rescue SsrfFilter::PrivateIPAddress
+      raise FetchError, '公開されていないアドレスのため取得できません'
+    rescue SsrfFilter::UnresolvedHostname
+      raise FetchError, 'ドメインが見つかりません'
+    rescue SsrfFilter::TooManyRedirects
+      raise FetchError, 'リダイレクトが多すぎます'
+    rescue SsrfFilter::Error => e
+      raise FetchError, "URLを取得できません（#{e.class.name.demodulize}）"
+    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => e
+      raise FetchError, "通信エラー（#{e.class}）"
+    end
+  end
+end

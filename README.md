@@ -31,6 +31,12 @@
   - ✅ 技術スタックの証明
   - ✅ コラボレーション実績
 
+### 🩺 AIプロダクト診断
+- **URLを貼るだけ**: App StoreのアプリURLかWebサービスのURLで診断（ログイン不要）
+- **観点ごとの評価**: 売り方・技術・ユーザーの声
+- **今いちばん効く改善トップ3**: すべて公開データの根拠つき
+- **同じジャンルとの比較**: 診断したアプリが同じジャンルで5件以上あるとき
+
 ### 💬 ソーシャル機能
 - **コメント機能**: 投稿への議論・フィードバック
 - **絵文字リアクション**: 👍 ❤️ 😄 😮 😢 😡 などの反応
@@ -125,8 +131,9 @@ cd client && npm run dev
 GITHUB_CLIENT_ID=your_github_client_id
 GITHUB_CLIENT_SECRET=your_github_client_secret
 
-# OpenAI API (プロジェクト分析機能)
+# AI診断（両方を設定したときだけAIを使う。なければルールだけで診断する）
 OPENAI_API_KEY=your_openai_api_key
+DIAGNOSIS_LLM_MODEL=使うモデル名
 
 # セキュリティ
 SECRET_KEY_BASE=your_secret_key_base
@@ -141,6 +148,17 @@ FRONTEND_URL=http://localhost:5173
 > **秘密情報はコミットしないでください。** GitHubのclient secretなどは `rails credentials:edit`（`config/credentials.yml.enc`）か環境変数で管理し、平文の `config/credentials.yml` は作らないでください。
 >
 > APIトークンの漏えいが疑われるときは `rails security:rotate_api_tokens` で全ユーザーのトークンを再発行できます（全員がログアウトされます）。
+
+### AI診断の仕組みと設定
+
+- `POST /api/v1/diagnoses`（`{ url }` または `{ post_id }`）で受け付け、`DiagnosisJob` が非同期で実行します。結果は `GET /api/v1/diagnoses/:token` で取得します
+- iOSアプリは日本のApp Storeの公開データ（iTunes Lookup API とレビューRSS）、WebサービスはページのHTMLと応答ヘッダーを使います
+- ルールで所見（根拠つき）を出し、AIが設定されていれば所見を根拠に改善トップ3と講評を書きます。AIの出力が所見を根拠にしていなければ捨てて、ルールの結果を使います
+- 同じURLは24時間、前回の結果を返します。所見が前回と同じならAIを呼ばずに前回の提案を使い回します
+- 回数制限：未ログインは1時間に3回、ログイン中は1日10回
+- ユーザーが指定したURLの取得には `ssrf_filter` を使い、社内ネットワークなどの非公開アドレスには接続しません
+- ジョブは既定の `:async` アダプター（Railsのプロセス内）で動きます。本番で負荷が増えたら Solid Queue や Sidekiq などに切り替えてください
+- 同じジャンルの比較データを集めるには、AIを使わずに公開データだけで診断するタスクを使えます：`rails "diagnostics:collect_ios[アプリID1,アプリID2]"`
 
 ### GitHub OAuth アプリの設定
 1. GitHub Settings → Developer settings → OAuth Apps
