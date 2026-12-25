@@ -23,6 +23,36 @@ class Diagnostics::FindingsTest < ActiveSupport::TestCase
     assert_equal 'crash', topics.first['key']
   end
 
+  test "実際のレビューに多い言い回しも分類する" do
+    # 実在のレビューではなく、よくある言い回しをまねて書いた例
+    reviews = [
+      { 'title' => '入力しづらい', 'content' => '数字のボタンが小さくなって使いづらくなりました。前のに戻してほしいです。' },
+      { 'title' => '日付', 'content' => '別のアプリから戻ると日付が勝手に今日に変わります。' },
+      { 'title' => '残高', 'content' => '何もしていないのに残高が合わなくなりました。' },
+      { 'title' => '設定', 'content' => '英語表示のままで、日本語にする方法が分かりません。' },
+      { 'title' => '項目数', 'content' => '10項目では足りないので増やしてほしい。' }
+    ]
+    counts = Diagnostics::Findings.review_topics(reviews).to_h { |t| [t['key'], t['count']] }
+
+    assert_equal 2, counts['usability']
+    assert_equal 2, counts['bug']
+    assert_equal 1, counts['update']
+    assert_equal 2, counts['request']
+    covered = reviews.count { |r| Diagnostics::Findings::REVIEW_TOPICS.values.any? { |t| "#{r['title']} #{r['content']}".match?(t[:pattern]) } }
+    assert_equal reviews.size, covered
+  end
+
+  test "英単語は別の単語の一部に反応しない" do
+    english = [{ 'title' => 'Bad', 'content' => 'This app is bad and the flag icon is broken' }]
+    keys = Diagnostics::Findings.review_topics(english).map { |t| t['key'] }
+    assert_not_includes keys, 'ads'
+    assert_not_includes keys, 'slow'
+
+    ads = [{ 'title' => 'Too many ads', 'content' => 'An ad plays with sound' },
+           { 'title' => '宣伝が多い', 'content' => '編集するたびにCMが出る' }]
+    assert_equal [['ads', 2]], Diagnostics::Findings.review_topics(ads).map { |t| [t['key'], t['count']] }
+  end
+
   test "Webサービスの所見を出す" do
     signals = Diagnostics::WebCollector.new('http://example.com', http: DiagnosticsTestHelper::FakeHttp.new(elapsed_ms: 3500)).call
     ids = Diagnostics::Findings.new(signals).call.map { |f| f['id'] }

@@ -10,14 +10,19 @@ module Diagnostics
     SEVERITY_ORDER = { 'high' => 0, 'medium' => 1, 'low' => 2 }.freeze
 
     # 低評価レビューでよく出る不満の分類（キーワードで数える）
+    # 英単語は \b で区切り、bad や flag のような別の単語の一部に反応しないようにする
+    # （実際のApp Storeの低評価レビューで分類から漏れた言い回しを足している）
     REVIEW_TOPICS = {
-      'crash' => { label: 'クラッシュ・動かない', category: 'technical', pattern: /落ち|クラッシュ|強制終了|起動しな|開かな|動かな|フリーズ|crash|freez/i },
-      'slow' => { label: '重い・遅い', category: 'technical', pattern: /重い|遅い|もっさり|読み込み|ロードが|slow|lag/i },
-      'login' => { label: 'ログイン・アカウント', category: 'technical', pattern: /ログイン|サインイン|アカウント|認証|login|sign in/i },
-      'pricing' => { label: '課金・価格', category: 'marketing', pattern: /課金|高い|有料|サブスク|値段|料金|返金|subscription|price|expensive/i },
-      'ads' => { label: '広告', category: 'marketing', pattern: /広告|ads?\b|advert/i },
-      'usability' => { label: '使い方がわかりにくい', category: 'user_voice', pattern: /わかりにく|分かりにく|使いにく|不便|操作が|わからな|分からな|confusing|hard to use/i },
-      'bug' => { label: '不具合・バグ', category: 'technical', pattern: /バグ|不具合|エラー|表示されな|消え|bug|error/i }
+      'crash' => { label: 'クラッシュ・動かない', category: 'technical', pattern: /落ち|クラッシュ|強制終了|起動しな|開かな|動かな|フリーズ|\bcrash|\bfreez/i },
+      'slow' => { label: '重い・遅い', category: 'technical', pattern: /重い|遅い|もっさり|読み込み|ロードが|\bslow|\blag(gy|s)?\b/i },
+      'login' => { label: 'ログイン・アカウント', category: 'technical', pattern: /ログイン|サインイン|アカウント|認証|\blog ?in\b|\bsign ?in\b/i },
+      'pricing' => { label: '課金・価格', category: 'marketing', pattern: /課金|高い|有料|サブスク|値段|料金|返金|\bsubscriptions?\b|\bprice|\bexpensive/i },
+      'ads' => { label: '広告', category: 'marketing', pattern: /広告|宣伝|\bCM\b|\bads?\b|\badvert/i },
+      'usability' => { label: '使いにくい・わかりにくい', category: 'user_voice',
+                       pattern: /わかりにく|分かりにく|使いにく|使いづら|見にく|見づら|不便|操作が|わからな|分からな|わかりません|分かりません|\bconfusing|hard to use/i },
+      'bug' => { label: '不具合・バグ', category: 'technical', pattern: /バグ|不具合|エラー|表示されな|消え|勝手に|合わな|おかしい|\bbugs?\b|\berrors?\b/i },
+      'update' => { label: 'アップデート後の変化', category: 'user_voice', pattern: /アップデート|アプデ|前のに戻|元に戻|前の方が|以前は|戻して|\bupdate/i },
+      'request' => { label: '機能の要望', category: 'user_voice', pattern: /ほしい|欲しい|希望|要望|追加して|対応して|足りな|\bplease add|\bwish\b/i }
     }.freeze
 
     def initialize(signals, now: Time.current)
