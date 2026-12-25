@@ -88,15 +88,18 @@ cd mitsukuru
 # 依存関係のインストール
 bundle install
 
-# データベースの作成とマイグレーション
-rails db:create
-rails db:migrate
-rails db:seed
+# データベースの作成（新しい環境では schema.rb から作る）
+bin/rails db:prepare
+bin/rails db:seed
 
 # 環境変数の設定
 cp .env.example .env
 # .envファイルを編集してGitHub OAuthの設定を追加
 ```
+
+> 古いマイグレーションに同じテーブルを作るものが含まれているため、空のデータベースに `rails db:migrate` を最初から流すと途中で止まります。新しい環境は `bin/rails db:prepare`（`db/schema.rb` から作成）を使ってください。既存のデータベースでは、これまでどおり `rails db:migrate` で新しいマイグレーションだけが流れます。
+>
+> gem は `vendor/bundler` に入れても構いませんが、このフォルダはGitで管理しません（OSごとにビルドが違うため）。
 
 ### 3. フロントエンドのセットアップ
 ```bash
@@ -127,9 +130,10 @@ cd client && npm run dev
 `.env`ファイルを作成し、以下の設定を追加:
 
 ```env
-# GitHub OAuth設定
+# GitHub OAuth設定（環境変数があれば credentials より優先する）
 GITHUB_CLIENT_ID=your_github_client_id
 GITHUB_CLIENT_SECRET=your_github_client_secret
+GITHUB_CALLBACK_URL=http://localhost:3000/api/v1/callback/github
 
 # AI診断（両方を設定したときだけAIを使う。なければルールだけで診断する）
 OPENAI_API_KEY=your_openai_api_key
@@ -143,6 +147,10 @@ FRONTEND_URL=http://localhost:5173
 
 # GitHub OAuthのスコープ（省略時は公開情報とメールのみ: read:user user:email）
 # GITHUB_OAUTH_SCOPE=read:user user:email
+
+# 本番でロードバランサーやCDNの後ろに置くとき、そのIP範囲（カンマ区切りのCIDR）
+# 設定しないと、未ログインの診断の回数制限を全員で共有してしまうことがある
+# TRUSTED_PROXIES=10.0.0.0/8,2001:db8::/32
 ```
 
 > **秘密情報はコミットしないでください。** GitHubのclient secretなどは `rails credentials:edit`（`config/credentials.yml.enc`）か環境変数で管理し、平文の `config/credentials.yml` は作らないでください。
