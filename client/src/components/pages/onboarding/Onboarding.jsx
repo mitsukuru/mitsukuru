@@ -66,8 +66,9 @@ const Onboarding = () => {
     try {
       setSubmitting(true);
       setError('');
+      // サーバーはIDだけを見て、GitHubから取り直した情報で投稿を作る
       await axios.post(`${API_CONFIG.baseURL}/api/v1/onboarding/complete`, {
-        repository: selectedRepo
+        repository: { id: selectedRepo.id }
       });
 
       // ローカルに保存したユーザー情報のオンボーディング状態も更新する

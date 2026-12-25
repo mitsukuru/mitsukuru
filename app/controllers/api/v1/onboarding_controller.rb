@@ -2,96 +2,54 @@ class Api::V1::OnboardingController < ApplicationController
   # ログイン必須。リクエストの user_id からユーザーを決めることはしない（なりすまし防止）。
   before_action :require_login
   
+  # 自分の公開リポジトリをGitHubから取って返す（以前は固定のダミーデータだった）
   def get_repositories
-    begin
-      user = current_user
-      
-      # GitHub認証を確認
-      github_auth = user.authentications.find_by(provider: 'github')
-      unless github_auth
-        render json: { error: 'GitHub認証が見つかりません' }, status: :unauthorized
-        return
-      end
-      
-      # テスト用のモックリポジトリデータ（GitHub APIの代替）
-      mock_repositories = [
-        {
-          id: 1,
-          name: "my-awesome-app",
-          full_name: "#{user.name}/my-awesome-app",
-          description: "React + TypeScriptで作った素晴らしいアプリです",
-          html_url: "https://github.com/#{user.name}/my-awesome-app",
-          language: "TypeScript",
-          stargazers_count: 5,
-          updated_at: 1.day.ago
-        },
-        {
-          id: 2,
-          name: "portfolio-site",
-          full_name: "#{user.name}/portfolio-site",
-          description: "Next.jsで作ったポートフォリオサイト",
-          html_url: "https://github.com/#{user.name}/portfolio-site",
-          language: "JavaScript",
-          stargazers_count: 12,
-          updated_at: 3.days.ago
-        },
-        {
-          id: 3,
-          name: "todo-app",
-          full_name: "#{user.name}/todo-app",
-          description: "シンプルなTodoアプリ",
-          html_url: "https://github.com/#{user.name}/todo-app",
-          language: "React",
-          stargazers_count: 8,
-          updated_at: 1.week.ago
-        }
-      ]
-      
-      render json: { repositories: mock_repositories }
-    rescue => e
-      Rails.logger.error "Repository fetch error: #{e.message}"
-      render json: { error: 'リポジトリの取得に失敗しました' }, status: :internal_server_error
-    end
+    render json: { repositories: GithubRepositories.new(current_user).list }
+  rescue GithubRepositories::FetchError => e
+    Rails.logger.error "Onboarding repositories fetch error: #{e.message}"
+    render json: { error: 'GitHubリポジトリの取得に失敗しました。時間をおいて再度お試しください' }, status: :bad_gateway
   end
-  
+
+  # 選んだリポジトリから最初の投稿を作る。
+  # 画面から送られたリポジトリ名やURLは使わず、IDでGitHubから取り直した情報を使う
+  # （任意のURLや他人のリポジトリを自分のものとして登録させないため）。
   def complete_onboarding
-    begin
-      user = current_user
-      
-      repository_data = params[:repository]
-      
-      unless repository_data
-        render json: { error: 'リポジトリデータが必要です' }, status: :bad_request
-        return
-      end
-      
-      # 選択されたリポジトリの情報でポストを作成
-      post = user.posts.create!(
-        title: repository_data[:name],
-        description: repository_data[:description] || "#{repository_data[:name]}の開発プロジェクト",
-        body: generate_post_body(repository_data),
-        repository_name: repository_data[:name],
-        repository_url: repository_data[:html_url],
-        repository_description: repository_data[:description]
-      )
-      
-      # オンボーディング完了フラグを設定
-      user.update!(onboarding_completed: true)
-      
-      render json: { 
-        message: 'オンボーディングが完了しました',
-        post: {
-          id: post.id,
-          title: post.title,
-          description: post.description
-        }
-      }
-    rescue => e
-      Rails.logger.error "Onboarding Error: #{e.message}"
-      render json: { error: 'オンボーディングの完了に失敗しました' }, status: :internal_server_error
+    repository_id = params.dig(:repository, :id)
+    if repository_id.blank?
+      render json: { error: 'リポジトリを選んでください' }, status: :bad_request
+      return
     end
+
+    repository = GithubRepositories.new(current_user).find(repository_id)
+    unless repository
+      render json: { error: '選んだリポジトリが見つかりません（自分の公開リポジトリを選んでください）' }, status: :unprocessable_entity
+      return
+    end
+
+    post = nil
+    ActiveRecord::Base.transaction do
+      post = current_user.posts.create!(
+        title: repository[:name],
+        description: repository[:description].presence || "#{repository[:name]}の開発プロジェクト",
+        body: generate_post_body(repository),
+        repository_name: repository[:name],
+        repository_url: repository[:html_url],
+        repository_description: repository[:description]
+      )
+      current_user.update!(onboarding_completed: true)
+    end
+
+    render json: {
+      message: 'オンボーディングが完了しました',
+      post: { id: post.id, title: post.title, description: post.description }
+    }
+  rescue GithubRepositories::FetchError => e
+    Rails.logger.error "Onboarding repository lookup error: #{e.message}"
+    render json: { error: 'GitHubリポジトリの確認に失敗しました。時間をおいて再度お試しください' }, status: :bad_gateway
+  rescue ActiveRecord::RecordInvalid => e
+    render json: { error: "投稿を作成できませんでした: #{e.record.errors.full_messages.join('、')}" }, status: :unprocessable_entity
   end
-  
+
   private
   
   def generate_post_body(repository_data)
