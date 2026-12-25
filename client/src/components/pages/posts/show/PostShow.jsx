@@ -17,6 +17,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Loading, { GitHubLoading } from '../../../common/Loading';
 import styles from './PostShow.module.scss';
+import { safeExternalUrl } from '@/utils/safeUrl';
 
 const PostShow = () => {
   const { id } = useParams();
@@ -233,10 +234,10 @@ const PostShow = () => {
           </div>
           
           {/* プロダクトリンク */}
-          {post.repository_url && (
+          {safeExternalUrl(post.repository_url) && (
             <div className={styles.projectLinks}>
               <a 
-                href={post.repository_url} 
+                href={safeExternalUrl(post.repository_url)} 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className={styles.link}

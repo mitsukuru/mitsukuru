@@ -47,6 +47,20 @@ class Api::V1::SecurityTest < ActionDispatch::IntegrationTest
     assert_equal users(:two), Post.order(:id).last.user
   end
 
+  test "javascript: のURLはリポジトリURLとして保存できない" do
+    assert_no_difference 'Post.count' do
+      post '/api/v1/posts',
+           params: { post: { title: 'x', body: 'x', repository_url: 'javascript:alert(document.cookie)' } },
+           headers: auth_headers(users(:one))
+    end
+    assert_response :unprocessable_entity
+
+    patch "/api/v1/posts/#{posts(:one).id}",
+          params: { post: { repository_url: 'javascript:alert(1)' } },
+          headers: auth_headers(users(:one))
+    assert_not_equal 'javascript:alert(1)', posts(:one).reload.repository_url
+  end
+
   test "他人の投稿は更新も削除もできない" do
     patch "/api/v1/posts/#{posts(:one).id}",
           params: { post: { title: 'hijacked' } },

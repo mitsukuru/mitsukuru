@@ -7,6 +7,7 @@ import { fetchRepositoryReadme } from '@/api/githubDetailApi';
 import { Upload, Send, FileText, Type, Image as ImageIcon, ArrowLeft, X, ChevronLeft, ChevronRight, Github, ExternalLink, Tag } from 'lucide-react';
 import useAuth from '@/hooks/useAuth';
 import TagInput from '@/components/features/TagInput';
+import { safeExternalUrl } from '@/utils/safeUrl';
 
 const PostNew = () => {
   const navigate = useNavigate();
@@ -287,7 +288,7 @@ const PostNew = () => {
                   {formData.github_repository.description || 'No description'}
                 </div>
                 <a 
-                  href={formData.github_repository.html_url} 
+                  href={safeExternalUrl(formData.github_repository.html_url) || undefined} 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className={styles.repositoryLink}
