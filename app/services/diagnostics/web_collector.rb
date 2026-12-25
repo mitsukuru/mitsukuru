@@ -71,12 +71,14 @@ module Diagnostics
 
     def analyze_technical(response)
       headers = response.headers.transform_keys(&:downcase)
-      https = URI.parse(@url).scheme == 'https'
+      # http:// で入力されても https:// へ転送されていれば HTTPS 配信とみなす
+      https = URI.parse(response.final_url.presence || @url).scheme == 'https'
       present = SECURITY_HEADERS.keys.select { |h| headers[h].present? }
       frame_protected = headers['x-frame-options'].present? || headers['content-security-policy'].to_s.include?('frame-ancestors')
 
       {
         'https' => https,
+        'final_url' => response.final_url.presence || @url,
         'status' => response.status,
         'response_ms' => response.elapsed_ms,
         'html_kb' => (response.body.bytesize / 1024.0).round(1),

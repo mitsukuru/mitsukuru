@@ -37,13 +37,17 @@ module Diagnostics
     # 社内ネットワークやクラウドのメタデータなど、公開されていないアドレスには接続しない（SSRF対策）。
     def get_web_page(url)
       body = +''
+      final_url = url
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       response = SsrfFilter.get(
         url,
         max_redirects: 5,
         headers: { 'User-Agent' => USER_AGENT, 'Accept' => 'text/html,application/xhtml+xml' },
-        http_options: { open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT }
+        http_options: { open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT },
+        # リダイレクトのたびに呼ばれる。最後に送ったリクエストのURLを、実際に取得したURLとして残す
+        # （SsrfFilter は接続先をIPに置き換えるため、ホスト名は Host ヘッダーから取る）
+        request_proc: ->(req) { final_url = "#{req.uri.scheme}://#{req['host']}#{req.path}" }
       ) do |res|
         body = +''
         res.read_body do |chunk|
@@ -54,7 +58,7 @@ module Diagnostics
       elapsed_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
 
       Response.new(status: response.code.to_i, headers: response.each_header.to_h,
-                   body: body.force_encoding(Encoding::UTF_8).scrub, final_url: url, elapsed_ms: elapsed_ms)
+                   body: body.force_encoding(Encoding::UTF_8).scrub, final_url: final_url, elapsed_ms: elapsed_ms)
     rescue SsrfFilter::PrivateIPAddress
       raise FetchError, '公開されていないアドレスのため取得できません'
     rescue SsrfFilter::UnresolvedHostname

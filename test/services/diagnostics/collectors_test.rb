@@ -35,6 +35,18 @@ class Diagnostics::CollectorsTest < ActiveSupport::TestCase
     assert_includes tech['security_headers_missing'], 'Content-Security-Policy'
   end
 
+  test "http:// で入力されても https:// へ転送されていればHTTPS配信として扱う" do
+    redirected = DiagnosticsTestHelper::FakeHttp.new(final_url: 'https://example.com/')
+    signals = Diagnostics::WebCollector.new('http://example.com', http: redirected).call
+    tech = signals['technical']
+    assert tech['https']
+    assert_equal 'https://example.com/', tech['final_url']
+    assert_not_includes Diagnostics::Findings.new(signals).call.map { |f| f['id'] }, 'web_no_https'
+
+    plain = DiagnosticsTestHelper::FakeHttp.new
+    assert_not Diagnostics::WebCollector.new('http://example.com', http: plain).call.dig('technical', 'https')
+  end
+
   test "HTMLでないページやエラーのページは診断しない" do
     not_found = DiagnosticsTestHelper::FakeHttp.new(status: 404)
     assert_raises(Diagnostics::WebCollector::PageError) do
