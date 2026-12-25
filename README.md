@@ -167,6 +167,7 @@ FRONTEND_URL=http://localhost:5173
 - ユーザーが指定したURLの取得には `ssrf_filter` を使い、社内ネットワークなどの非公開アドレスには接続しません
 - ジョブは既定の `:async` アダプター（Railsのプロセス内）で動きます。本番で負荷が増えたら Solid Queue や Sidekiq などに切り替えてください
 - 同じジャンルの比較データを集めるには、AIを使わずに公開データだけで診断するタスクを使えます：`rails "diagnostics:collect_ios[アプリID1,アプリID2]"`
+- 日本の個人開発アプリの候補を `config/diagnostics_seed_apps.yml` にジャンルごとにまとめています。`rails "diagnostics:collect_seed[finance]"`（または `travel`）で一度に流せます。比較は同じジャンル・同じ規模（評価の数で小・中・大）の診断が5件以上たまると表示されます
 
 ### GitHub OAuth アプリの設定
 1. GitHub Settings → Developer settings → OAuth Apps
