@@ -1,7 +1,16 @@
 require "active_support/core_ext/integer/time"
 
+require "ipaddr"
+
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
+
+  # ロードバランサーやCDNの後ろで動かすときは、そのIP範囲を TRUSTED_PROXIES（カンマ区切りのCIDR）に入れる。
+  # 入れないと request.remote_ip がプロキシのIPになり、未ログインの診断の回数制限を全員で共有してしまう。
+  if ENV["TRUSTED_PROXIES"].present?
+    config.action_dispatch.trusted_proxies =
+      ActionDispatch::RemoteIp::TRUSTED_PROXIES + ENV["TRUSTED_PROXIES"].split(",").map { |cidr| IPAddr.new(cidr.strip) }
+  end
 
   # Code is not reloaded between requests.
   config.cache_classes = true

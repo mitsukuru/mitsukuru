@@ -135,9 +135,10 @@ Rails.application.config.sorcery.configure do |config|
   # config.instagram.access_permissions = ["basic", "public_content", "follower_list", "comments", "relationships", "likes"]
   #
   # GitHub OAuth configuration using Rails credentials
-  config.github.key = Rails.application.credentials.dig(:github, :client_id)
-  config.github.secret = Rails.application.credentials.dig(:github, :client_secret)
-  config.github.callback_url = Rails.application.credentials.dig(:github, :callback_url)
+  # 環境変数があればそちらを優先する（秘密を再発行したとき、サーバーの設定だけで差し替えられるように）
+  config.github.key = ENV['GITHUB_CLIENT_ID'].presence || Rails.application.credentials.dig(:github, :client_id)
+  config.github.secret = ENV['GITHUB_CLIENT_SECRET'].presence || Rails.application.credentials.dig(:github, :client_secret)
+  config.github.callback_url = ENV['GITHUB_CALLBACK_URL'].presence || Rails.application.credentials.dig(:github, :callback_url)
   config.github.user_info_mapping = {email: "email", name: "login", remote_avatar_url: "avatar_url"}
   # 公開情報とメールアドレスだけを読む最小限の権限にする。
   # repo スコープ（非公開リポジトリへの読み書き）は要求しない。
