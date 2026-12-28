@@ -39,3 +39,20 @@ export const createPost = async (formData) => {
     throw error;
   }
 };
+
+
+// 投稿の一部を更新する（例：プロダクトの種類やURL）
+export const updatePost = async (id, attributes) => {
+  try {
+    const res = await axios.patch(`${API_CONFIG.endpoints.posts}/${id}`, { post: attributes });
+    return res.data;
+  } catch (error) {
+    // 入力エラーはサーバーのメッセージをそのまま見せる
+    const messages = error.response?.status === 422 ? error.response.data?.errors : null;
+    if (Array.isArray(messages) && messages.length > 0) {
+      throw new Error(messages.join('\n'));
+    }
+    handleApiError(error, 'updatePost');
+    throw error;
+  }
+};

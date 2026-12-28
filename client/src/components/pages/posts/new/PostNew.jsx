@@ -8,6 +8,7 @@ import { Upload, Send, FileText, Type, Image as ImageIcon, ArrowLeft, X, Chevron
 import useAuth from '@/hooks/useAuth';
 import TagInput from '@/components/features/TagInput';
 import { safeExternalUrl } from '@/utils/safeUrl';
+import ProductFields from '@/components/features/ProductFields';
 
 const PostNew = () => {
   const navigate = useNavigate();
@@ -20,6 +21,9 @@ const PostNew = () => {
     additional_image_files: [],
     github_repository: null, // 選択されたGitHubリポジトリ
     tags: [], // タグの配列
+    product_type: 'other', // ios_app / web_service / other
+    app_store_url: '',
+    web_url: '',
   }); 
   const [imagePreviews, setImagePreviews] = useState([]); // 複数画像プレビュー用の状態
   const [currentPreviewIndex, setCurrentPreviewIndex] = useState(0);
@@ -221,22 +225,20 @@ const PostNew = () => {
       console.log('Added tag to FormData:', tag);
     });
     
-    // ユーザー情報を追加
-    formDataToSend.append('user_data[id]', user.id);
-    formDataToSend.append('user_data[name]', user.name);
-    formDataToSend.append('user_data[email]', user.email);
+    // プロダクトの種類と診断に使うURL（認証は Authorization ヘッダーで行う）
+    formDataToSend.append('post[product_type]', formData.product_type);
+    if (formData.product_type === 'ios_app') {
+      formDataToSend.append('post[app_store_url]', formData.app_store_url);
+    }
+    if (formData.product_type === 'web_service') {
+      formDataToSend.append('post[web_url]', formData.web_url);
+    }
 
     // GitHubリポジトリ情報を追加（データベースカラム名に合わせる）
     if (formData.github_repository) {
       formDataToSend.append('post[repository_name]', formData.github_repository.name);
       formDataToSend.append('post[repository_url]', formData.github_repository.html_url);
       formDataToSend.append('post[repository_description]', formData.github_repository.description || '');
-    }
-
-    // デバッグ: FormDataの内容を確認
-    console.log('FormData contents:');
-    for (let [key, value] of formDataToSend.entries()) {
-      console.log(key, value);
     }
 
     try {
@@ -254,7 +256,8 @@ const PostNew = () => {
         alert('認証に失敗しました。再度ログインしてください。');
         navigate('/sign_in');
       } else if (error.response?.status === 422) {
-        alert(`投稿に失敗しました: ${JSON.stringify(error.response.data)}`);
+        const messages = error.response.data?.errors;
+        alert(`投稿に失敗しました:\n${Array.isArray(messages) ? messages.join('\n') : JSON.stringify(error.response.data)}`);
       } else {
         alert(`投稿に失敗しました: ${error.message}`);
       }
@@ -317,6 +320,13 @@ const PostNew = () => {
             </button>
           )}
         </div>
+
+        <ProductFields
+          productType={formData.product_type}
+          appStoreUrl={formData.app_store_url}
+          webUrl={formData.web_url}
+          onChange={(name, value) => setFormData((prev) => ({ ...prev, [name]: value }))}
+        />
 
         <div className={styles.formGroup}>
           <label htmlFor="title" className={styles.label}>

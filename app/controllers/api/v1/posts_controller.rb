@@ -218,6 +218,7 @@ class Api::V1::PostsController < ApplicationController
     params.require(:post).permit(
       :title, :body, :description, :image_url,
       :repository_name, :repository_url, :repository_description,
+      :product_type, :app_store_url, :web_url,
       tags: []
     )
   end
