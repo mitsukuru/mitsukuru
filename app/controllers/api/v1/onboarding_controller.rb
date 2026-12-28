@@ -1,21 +1,10 @@
 class Api::V1::OnboardingController < ApplicationController
-  # オンボーディング時は一時的に認証を緩和
-  # before_action :require_login
+  # ログイン必須。リクエストの user_id からユーザーを決めることはしない（なりすまし防止）。
+  before_action :require_login
   
   def get_repositories
     begin
-      # セッションベースまたはパラメータからユーザーを取得
       user = current_user
-      
-      # セッションにユーザーがいない場合、パラメータから取得
-      if !user && params[:user_id]
-        user = User.find_by(id: params[:user_id])
-      end
-      
-      unless user
-        render json: { error: 'ユーザー情報が見つかりません' }, status: :unauthorized
-        return
-      end
       
       # GitHub認証を確認
       github_auth = user.authentications.find_by(provider: 'github')
@@ -67,18 +56,7 @@ class Api::V1::OnboardingController < ApplicationController
   
   def complete_onboarding
     begin
-      # セッションベースまたはパラメータからユーザーを取得
       user = current_user
-      
-      # セッションにユーザーがいない場合、パラメータから取得
-      if !user && params[:user_id]
-        user = User.find_by(id: params[:user_id])
-      end
-      
-      unless user
-        render json: { error: 'ユーザー情報が見つかりません' }, status: :unauthorized
-        return
-      end
       
       repository_data = params[:repository]
       

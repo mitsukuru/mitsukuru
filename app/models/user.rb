@@ -8,6 +8,7 @@ class User < ApplicationRecord
   has_many :reactions, dependent: :destroy
   has_many :authentications, dependent: :destroy
   has_many :notifications, dependent: :destroy
+  has_many :login_codes, dependent: :delete_all
   accepts_nested_attributes_for :authentications
   
   # 未読通知数を取得
@@ -23,6 +24,21 @@ class User < ApplicationRecord
   before_save :downcase_email
   before_create :generate_api_token
   
+  # JSONに出してはいけない項目。render json: user などで誤って漏れないよう、
+  # シリアライズ時に必ず除外する。
+  SENSITIVE_ATTRIBUTES = %w[api_token crypted_password salt].freeze
+
+  def serializable_hash(options = nil)
+    options = (options || {}).dup
+    options[:except] = Array(options[:except]).map(&:to_s) | SENSITIVE_ATTRIBUTES
+    super(options)
+  end
+
+  # 誰にでも見せてよいプロフィール項目
+  def public_profile
+    { id: id, name: name, remote_avatar_url: remote_avatar_url }
+  end
+
   # API Token methods
   def regenerate_api_token!
     self.api_token = generate_token

@@ -7,6 +7,7 @@ import { fetchRepositoryReadme } from '@/api/githubDetailApi';
 import { Upload, Send, FileText, Type, Image as ImageIcon, ArrowLeft, X, ChevronLeft, ChevronRight, Github, ExternalLink, Tag } from 'lucide-react';
 import useAuth from '@/hooks/useAuth';
 import TagInput from '@/components/features/TagInput';
+import { safeExternalUrl } from '@/utils/safeUrl';
 
 const PostNew = () => {
   const navigate = useNavigate();
@@ -51,42 +52,8 @@ const PostNew = () => {
 
     setLoadingRepositories(true);
     
-    // 緊急修正: 認証データを強制設定
-    console.log('=== Emergency Auth Fix ===');
-    const correctUserData = {
-      id: 6,
-      name: "masaa0802",
-      email: "masaakigoto0802@gmail.com",
-      remote_avatar_url: "https://avatars.githubusercontent.com/u/88922437?v=4",
-      onboarding_completed: true,
-      api_token: "0ujd83F3wWjcZQ0u3dotWhFVKn22_kUajMB4sEuXU6g"
-    };
-    
-    console.log('Setting correct auth data in localStorage...');
-    localStorage.setItem('mitsukuru_user', JSON.stringify(correctUserData));
-    
-    // デバッグ: 認証状態を確認
-    console.log('=== GitHub Repository Load Debug ===');
-    console.log('isAuthenticated:', isAuthenticated);
-    console.log('user:', user);
-    
-    const localStorageData = localStorage.getItem('mitsukuru_user');
-    console.log('localStorage mitsukuru_user:', localStorageData ? 'exists' : 'not found');
-    if (localStorageData) {
-      try {
-        const userData = JSON.parse(localStorageData);
-        console.log('localStorage user data:', userData);
-        console.log('api_token in localStorage:', userData.api_token ? 'exists' : 'missing');
-        console.log('api_token value:', userData.api_token);
-      } catch (e) {
-        console.error('Failed to parse localStorage data:', e);
-      }
-    }
-    
     try {
-      console.log('Calling fetchGithubRepositories...');
       const data = await fetchGithubRepositories();
-      console.log('GitHub API response:', data);
       setRepositories(data.repositories || []);
       setShowRepositorySelector(true);
     } catch (error) {
@@ -321,7 +288,7 @@ const PostNew = () => {
                   {formData.github_repository.description || 'No description'}
                 </div>
                 <a 
-                  href={formData.github_repository.html_url} 
+                  href={safeExternalUrl(formData.github_repository.html_url) || undefined} 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className={styles.repositoryLink}

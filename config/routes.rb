@@ -33,6 +33,7 @@ Rails.application.routes.draw do
       get "/callback" => "oauths#callback"
       get "/:provider" => "oauths#oauth", as: :auth_at_provider
       get "/auth/status" => "auth#status"
+      post "/auth/exchange" => "auth#exchange"
       post "/auth/logout" => "auth#logout"
       get "/onboarding/repositories" => "onboarding#get_repositories"
       post "/onboarding/complete" => "onboarding#complete_onboarding"

@@ -14,21 +14,9 @@ export const fetchComments = async (postId) => {
 
 export const createComment = async (postId, commentData) => {
   try {
-    // LocalStorageからユーザーデータを取得
-    const storedUser = localStorage.getItem('mitsukuru_user');
-    let userData = null;
-    
-    if (storedUser) {
-      try {
-        userData = JSON.parse(storedUser);
-      } catch (parseError) {
-        console.error('LocalStorageのユーザーデータのパースに失敗:', parseError);
-      }
-    }
-    
+    // 認証は axiosConfig が付ける Authorization ヘッダーで行う
     const res = await axios.post(`${API_CONFIG.baseURL}/api/v1/posts/${postId}/comments`, {
-      comment: commentData,
-      user_data: userData
+      comment: commentData
     });
     return res.data;
   } catch (error) {
@@ -39,21 +27,7 @@ export const createComment = async (postId, commentData) => {
 
 export const deleteComment = async (postId, commentId) => {
   try {
-    // LocalStorageからユーザーデータを取得
-    const storedUser = localStorage.getItem('mitsukuru_user');
-    let userData = null;
-    
-    if (storedUser) {
-      try {
-        userData = JSON.parse(storedUser);
-      } catch (parseError) {
-        console.error('LocalStorageのユーザーデータのパースに失敗:', parseError);
-      }
-    }
-    
-    const res = await axios.delete(`${API_CONFIG.baseURL}/api/v1/posts/${postId}/comments/${commentId}`, {
-      data: { user_data: userData }
-    });
+    const res = await axios.delete(`${API_CONFIG.baseURL}/api/v1/posts/${postId}/comments/${commentId}`);
     return res.data;
   } catch (error) {
     handleApiError(error, 'deleteComment');

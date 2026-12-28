@@ -1,4 +1,5 @@
 class Api::V1::TagsController < ApplicationController
+  before_action :require_login, only: [:create, :destroy]
   before_action :set_tag, only: [:show, :destroy]
   
   # GET /api/v1/tags
@@ -60,7 +61,13 @@ class Api::V1::TagsController < ApplicationController
   end
   
   # DELETE /api/v1/tags/:id
+  # タグは全員で共有しているため、投稿に使われているタグは削除できない
   def destroy
+    if @tag.posts.exists?
+      render json: { error: '投稿で使われているタグは削除できません' }, status: :unprocessable_entity
+      return
+    end
+
     @tag.destroy
     head :no_content
   end

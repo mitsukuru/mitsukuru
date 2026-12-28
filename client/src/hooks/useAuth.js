@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from '@/utils/axiosConfig';
 import API_CONFIG from '@/config/api';
+import { logoutFromServer } from '@/api/authApi';
 
 const useAuth = () => {
   // 初期状態でLocalStorageをチェックして認証状態を設定
@@ -74,8 +75,8 @@ const useAuth = () => {
 
   const logout = async () => {
     try {
-      // LocalStorageをクリア
-      localStorage.removeItem('mitsukuru_user');
+      // サーバー側でAPIトークンを無効にし、LocalStorageもクリアする
+      await logoutFromServer();
       
       setIsAuthenticated(false);
       setUser(null);

@@ -16,24 +16,10 @@ export const fetchReactions = async (postId) => {
 // リアクション切り替え（高速化重視）
 export const toggleReaction = async (postId, emojiName) => {
   try {
-    // LocalStorageからユーザーデータを取得
-    const storedUser = localStorage.getItem('mitsukuru_user');
-    let userData = null;
-    
-    if (storedUser) {
-      try {
-        userData = JSON.parse(storedUser);
-      } catch (parseError) {
-        console.error('LocalStorageのユーザーデータのパースに失敗:', parseError);
-      }
-    }
-    
+    // 認証は axiosConfig が付ける Authorization ヘッダーで行う
     const res = await axios.post(
       `${API_CONFIG.baseURL}/api/v1/posts/${postId}/reactions/toggle`,
-      {
-        emoji_name: emojiName,
-        user_data: userData
-      }
+      { emoji_name: emojiName }
     );
     return res.data;
   } catch (error) {

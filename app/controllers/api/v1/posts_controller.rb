@@ -1,6 +1,10 @@
 class Api::V1::PostsController < ApplicationController
-  # Authentication required for create, update, destroy actions
-  # before_action :require_login, only: [:create, :update, :destroy]
+  ALLOWED_IMAGE_EXTENSIONS = %w[jpg jpeg png gif webp].freeze
+  MAX_IMAGE_SIZE = 5.megabytes
+  MAX_ADDITIONAL_IMAGES = 10
+
+  # 作成・更新・削除はログイン必須。リクエストの user_data からユーザーを決めることはしない。
+  before_action :require_login, only: [:create, :update, :destroy]
   before_action :set_post, only: [:show, :update, :destroy]
   before_action :check_post_owner, only: [:update, :destroy]
 
@@ -53,72 +57,23 @@ class Api::V1::PostsController < ApplicationController
   end
 
   def create
-    # セッションベースの認証チェック（フォールバック）
-    if current_user
-      user = current_user
-    else
-      # LocalStorageからユーザー情報を取得（セッションがない場合）
-      user_data = params[:user_data]
-      if user_data.blank?
-        render json: { 
-          status: 401, 
-          error: 'authentication_required',
-          message: 'ログインが必要です' 
-        }, status: :unauthorized
-        return
-      end
-
-      # ユーザーIDを取得して検証
-      user_id = user_data[:id] || user_data['id']
-      user = User.find_by(id: user_id)
-      
-      unless user
-        render json: { 
-          status: 401, 
-          error: 'user_not_found',
-          message: 'ユーザーが見つかりません' 
-        }, status: :unauthorized
-        return
-      end
+    additional_files = Array(params.dig(:post, :additional_image_files)).compact_blank
+    image_errors = validate_additional_images(additional_files)
+    if image_errors.any?
+      render json: { status: 422, errors: image_errors }, status: :unprocessable_entity
+      return
     end
 
     # タグを除外したパラメータでPostを作成
     post_params_without_tags = permit_params.except(:tags)
-    post = user.posts.build(post_params_without_tags)
+    post = current_user.posts.build(post_params_without_tags)
     post.published_at = Time.zone.now
-    
-    # デバッグ: 受信したparams確認
-    Rails.logger.info "=== Post Creation Debug ==="
-    Rails.logger.info "Received params: #{params.inspect}"
-    Rails.logger.info "Tags param: #{params[:post][:tags].inspect}"
-    Rails.logger.info "=========================="
-    
+
     # 最初にメイン投稿を保存
     if post.save
       # 追加画像の処理（投稿保存後にIDが確定してから）
-      if params[:post][:additional_image_files].present?
-        additional_paths = []
-        params[:post][:additional_image_files].each_with_index do |file, index|
-          # ファイル名を一意にするためにタイムスタンプとインデックスを使用
-          timestamp = Time.now.to_i
-          filename = "#{timestamp}_#{index}_#{file.original_filename}"
-          
-          # 保存先ディレクトリを作成
-          upload_dir = Rails.root.join('public', 'uploads', 'post', 'additional_images', post.id.to_s)
-          FileUtils.mkdir_p(upload_dir)
-          
-          # ファイルを保存
-          file_path = upload_dir.join(filename)
-          File.open(file_path, 'wb') do |f|
-            f.write(file.read)
-          end
-          
-          # 相対パスを保存
-          relative_path = "/uploads/post/additional_images/#{post.id}/#{filename}"
-          additional_paths << relative_path
-        end
-        
-        # 追加画像のパスを更新
+      if additional_files.any?
+        additional_paths = additional_files.map { |file| store_additional_image(post, file) }
         post.update(additional_images: additional_paths)
       end
       
@@ -227,15 +182,43 @@ class Api::V1::PostsController < ApplicationController
     end
   end
 
+  # 追加画像の検証：枚数・拡張子・Content-Type・サイズ
+  def validate_additional_images(files)
+    errors = []
+    errors << "追加画像は#{MAX_ADDITIONAL_IMAGES}枚までです" if files.size > MAX_ADDITIONAL_IMAGES
+
+    files.each do |file|
+      unless file.respond_to?(:original_filename) && file.respond_to?(:read)
+        errors << '追加画像の形式が正しくありません'
+        next
+      end
+
+      ext = File.extname(file.original_filename.to_s).delete('.').downcase
+      errors << "対応していない画像形式です: #{ext.presence || '拡張子なし'}" unless ALLOWED_IMAGE_EXTENSIONS.include?(ext)
+      errors << '画像ファイルではありません' unless file.content_type.to_s.start_with?('image/')
+      errors << '画像は1枚5MBまでです' if file.size > MAX_IMAGE_SIZE
+    end
+
+    errors.uniq
+  end
+
+  # 追加画像を保存する。ユーザーが付けたファイル名は使わず、ランダムな名前にする。
+  def store_additional_image(post, file)
+    ext = File.extname(file.original_filename.to_s).delete('.').downcase
+    filename = "#{SecureRandom.hex(16)}.#{ext}"
+
+    upload_dir = Rails.root.join('public', 'uploads', 'post', 'additional_images', post.id.to_s)
+    FileUtils.mkdir_p(upload_dir)
+    File.binwrite(upload_dir.join(filename), file.read)
+
+    "/uploads/post/additional_images/#{post.id}/#{filename}"
+  end
+
   def permit_params
     params.require(:post).permit(
       :title, :body, :description, :image_url,
       :repository_name, :repository_url, :repository_description,
       tags: []
     )
-  end
-
-  def user_data_params
-    params.require(:user_data).permit(:id, :name, :email)
   end
 end

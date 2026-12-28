@@ -139,7 +139,9 @@ Rails.application.config.sorcery.configure do |config|
   config.github.secret = Rails.application.credentials.dig(:github, :client_secret)
   config.github.callback_url = Rails.application.credentials.dig(:github, :callback_url)
   config.github.user_info_mapping = {email: "email", name: "login", remote_avatar_url: "avatar_url"}
-  config.github.scope = Rails.application.credentials.dig(:github, :scope)
+  # 公開情報とメールアドレスだけを読む最小限の権限にする。
+  # repo スコープ（非公開リポジトリへの読み書き）は要求しない。
+  config.github.scope = ENV.fetch('GITHUB_OAUTH_SCOPE', 'read:user user:email')
   #
   # config.paypal.key = ""
   # config.paypal.secret = ""

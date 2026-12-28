@@ -1,43 +1,30 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import useAuth from '@/hooks/useAuth';
+import { exchangeLoginCode, removeCodeFromUrl } from '@/api/authApi';
 import styles from './AuthLoading.module.scss';
 
 const AuthLoading = () => {
   const navigate = useNavigate();
-  const { refreshAuth, isAuthenticated, loading } = useAuth();
+  // コードは一度しか使えないので、StrictModeで効果が2回走っても交換は1回だけにする
+  const started = useRef(false);
 
   useEffect(() => {
-    // OAuth認証成功時のユーザー情報処理
-    const urlParams = new URLSearchParams(window.location.search);
-    const authSuccess = urlParams.get('auth_success');
-    
-    if (authSuccess) {
-      try {
-        // Base64デコードしてユーザー情報をLocalStorageに保存
-        const userData = JSON.parse(atob(authSuccess));
-        localStorage.setItem('mitsukuru_user', JSON.stringify(userData));
-        
-        // 認証状態を更新
-        refreshAuth();
-      } catch (error) {
-        console.error('認証情報の処理に失敗:', error);
-        navigate('/sign_in');
-      }
-    } else {
-      // auth_successパラメータがない場合はサインインページにリダイレクト
-      navigate('/sign_in');
-    }
-  }, []);
+    if (started.current) return;
+    started.current = true;
 
-  useEffect(() => {
-    // 認証状態の更新が完了したらホームページにリダイレクト
-    if (!loading && isAuthenticated) {
-      navigate('/home', { replace: true });
-    } else if (!loading && !isAuthenticated) {
+    // OAuthコールバックで受け取った一度きりのコードをユーザー情報と交換する
+    const code = new URLSearchParams(window.location.search).get('code');
+    removeCodeFromUrl();
+
+    if (!code) {
       navigate('/sign_in', { replace: true });
+      return;
     }
-  }, [loading, isAuthenticated, navigate]);
+
+    exchangeLoginCode(code)
+      .then(() => navigate('/home', { replace: true }))
+      .catch(() => navigate('/sign_in', { replace: true }));
+  }, [navigate]);
 
   return (
     <div className={styles.loadingContainer}>
