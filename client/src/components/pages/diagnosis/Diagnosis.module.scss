@@ -1,0 +1,185 @@
+.container {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 100px 24px 48px;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.intro {
+  margin-bottom: 28px;
+}
+
+.pageTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 1.75rem;
+  color: #111827;
+}
+
+.lead {
+  margin: 0;
+  color: #4b5563;
+  line-height: 1.7;
+}
+
+.form {
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: white;
+}
+
+.label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.inputRow {
+  display: flex;
+  gap: 8px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+  }
+}
+
+.input {
+  flex: 1;
+  padding: 12px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 1rem;
+  min-width: 0;
+
+  &:focus {
+    outline: none;
+    border-color: #f97316;
+  }
+}
+
+.primaryButton {
+  padding: 12px 22px;
+  border: none;
+  border-radius: 8px;
+  background: #f97316;
+  color: white;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: #ea580c;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.error {
+  margin: 12px 0 0;
+  color: #b91c1c;
+  font-size: 0.9rem;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.kindCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #9a3412;
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    color: #7c2d12;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #57534e;
+  }
+}
+
+.note {
+  margin-top: 16px;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.progress,
+.failed {
+  padding: 48px 24px;
+  text-align: center;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: white;
+
+  h2 {
+    margin: 16px 0 8px;
+    font-size: 1.25rem;
+    color: #111827;
+  }
+
+  p {
+    margin: 0;
+    color: #4b5563;
+  }
+}
+
+.failed h2 {
+  color: #b91c1c;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto;
+  border: 4px solid #fed7aa;
+  border-top-color: #f97316;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.textLink {
+  display: inline-block;
+  margin-top: 24px;
+  color: #c2410c;
+  font-weight: 500;
+}

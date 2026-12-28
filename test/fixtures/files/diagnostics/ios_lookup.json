@@ -1,0 +1,28 @@
+{
+  "resultCount": 1,
+  "results": [
+    {
+      "trackId": 1234567890,
+      "trackName": "サンプル家計簿",
+      "sellerName": "Taro Yamada",
+      "primaryGenreName": "Finance",
+      "price": 0.0,
+      "formattedPrice": "無料",
+      "averageUserRating": 3.1,
+      "userRatingCount": 42,
+      "averageUserRatingForCurrentVersion": 3.1,
+      "userRatingCountForCurrentVersion": 42,
+      "version": "1.4.0",
+      "currentVersionReleaseDate": "2025-10-01T07:00:00Z",
+      "releaseDate": "2024-01-15T08:00:00Z",
+      "releaseNotes": "バグ修正",
+      "description": "シンプルな家計簿アプリです。",
+      "screenshotUrls": ["https://example.com/1.png", "https://example.com/2.png"],
+      "ipadScreenshotUrls": [],
+      "languageCodesISO2A": ["JA"],
+      "fileSizeBytes": "52428800",
+      "minimumOsVersion": "16.0",
+      "trackViewUrl": "https://apps.apple.com/jp/app/id1234567890"
+    }
+  ]
+}

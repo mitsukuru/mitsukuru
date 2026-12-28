@@ -113,6 +113,26 @@ body {
   transform: translateY(-2px);
 }
 
+.menu a {
+  white-space: nowrap;
+}
+
+/* スマホ幅ではヘッダーのボタンが折り返さないように詰める */
+@media (max-width: 600px) {
+  .header {
+    padding: 16px;
+  }
+
+  .menu ul {
+    gap: 8px;
+    padding: 0;
+  }
+
+  .menu a {
+    padding: 8px 14px;
+  }
+}
+
 /* SignIn */
 
 .github_signin{

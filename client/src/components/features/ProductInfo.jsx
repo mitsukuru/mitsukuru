@@ -1,15 +1,19 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { Smartphone, Globe, ExternalLink, Pencil } from 'lucide-react';
+import { Smartphone, Globe, ExternalLink, Pencil, Stethoscope } from 'lucide-react';
 import ProductFields from '@/components/features/ProductFields';
 import { PRODUCT_TYPES } from '@/constants/productTypes';
 import { updatePost } from '@/api/postApi';
 import { safeExternalUrl } from '@/utils/safeUrl';
+import { createDiagnosis } from '@/api/diagnosisApi';
 import styles from './ProductInfo.module.scss';
 
 // プロダクトの種類とリンクを表示し、投稿者本人には編集フォームを出す
 const ProductInfo = ({ post, isOwner, onUpdated }) => {
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
+  const [diagnosing, setDiagnosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({
@@ -34,6 +38,21 @@ const ProductInfo = ({ post, isOwner, onUpdated }) => {
       setError(err.message || '保存に失敗しました');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const canDiagnose = (post.product_type === 'ios_app' && post.app_store_url) ||
+    (post.product_type === 'web_service' && post.web_url);
+
+  const diagnose = async () => {
+    setDiagnosing(true);
+    setError('');
+    try {
+      const diagnosis = await createDiagnosis({ postId: post.id });
+      navigate(`/diagnosis/${diagnosis.token}`);
+    } catch (err) {
+      setError(err.message);
+      setDiagnosing(false);
     }
   };
 
@@ -76,12 +95,19 @@ const ProductInfo = ({ post, isOwner, onUpdated }) => {
         </a>
       )}
       {typeLabel && post.product_type !== 'other' && <span className={styles.badge}>{typeLabel}</span>}
+      {isOwner && canDiagnose && (
+        <button type="button" className={styles.diagnoseButton} onClick={diagnose} disabled={diagnosing}>
+          <Stethoscope size={16} />
+          {diagnosing ? '受付中...' : 'AI診断する'}
+        </button>
+      )}
       {isOwner && (
         <button type="button" className={styles.editButton} onClick={() => setEditing(true)}>
           <Pencil size={14} />
           {post.product_type === 'other' ? 'App StoreやWebのURLを登録する' : 'プロダクト情報を編集'}
         </button>
       )}
+      {error && <p className={styles.error} role="alert">{error}</p>}
     </div>
   );
 };

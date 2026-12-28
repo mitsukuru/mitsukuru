@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import Header from "./components/layouts/Header"
 import Top from "./components/pages/Top"
 import SignIn from "./components/pages/sessions/sign_in/SignIn"
@@ -12,6 +12,9 @@ import PostShow from "./components/pages/posts/show/PostShow"
 import Settings from "./components/pages/settings/Settings"
 import Dashboard from "./components/pages/dashboard/Dashboard"
 import ProtectedRoute from "./components/common/ProtectedRoute"
+// AI診断の画面は使うときだけ読み込む
+const DiagnosisNew = lazy(() => import("./components/pages/diagnosis/DiagnosisNew"))
+const DiagnosisResult = lazy(() => import("./components/pages/diagnosis/DiagnosisResult"))
 
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import './App.css';
@@ -34,6 +37,19 @@ const Router = () => {
                   </ProtectedRoute>
                 } />
                 <Route path="/auth/loading" element={<AuthLoading />} />
+                {/* AI診断はログインなしでも使える */}
+                <Route path="/diagnosis" element={
+                  <>
+                    <Header />
+                    <Suspense fallback={null}><DiagnosisNew /></Suspense>
+                  </>
+                } />
+                <Route path="/diagnosis/:token" element={
+                  <>
+                    <Header />
+                    <Suspense fallback={null}><DiagnosisResult /></Suspense>
+                  </>
+                } />
                 <Route path="/onboarding" element={
                   <ProtectedRoute requireAuth={false}>
                     <Onboarding />

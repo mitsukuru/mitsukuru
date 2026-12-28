@@ -40,6 +40,9 @@ gem 'nokogiri'
 gem 'httparty'
 gem 'dotenv-rails', groups: [:development, :test]
 gem "ruby-openai"
+
+# AI診断でユーザーが指定したURLを取得するときに、社内ネットワーク等への接続を防ぐ（SSRF対策）
+gem "ssrf_filter", "~> 1.1"
 # Removed devise gems - using Sorcery for OAuth authentication only
 gem 'omniauth', '~> 2.1'
 gem 'omniauth-github'
