@@ -10,6 +10,8 @@ class User < ApplicationRecord
   has_many :notifications, dependent: :destroy
   has_many :login_codes, dependent: :delete_all
   has_many :diagnoses, dependent: :nullify
+  has_many :consultations, dependent: :destroy
+  has_many :consultation_answers, dependent: :destroy
   has_many :organization_memberships, dependent: :destroy
   has_many :organizations, through: :organization_memberships
   has_many :content_views, foreign_key: :viewer_id, dependent: :nullify, inverse_of: :viewer

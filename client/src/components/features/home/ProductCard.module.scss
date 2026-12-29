@@ -1,0 +1,165 @@
+@use './card' as *;
+
+.card {
+  @include card;
+}
+
+.thumb {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 156px;
+  overflow: hidden;
+  background: var(--bg-tertiary, #f3f4f6);
+}
+
+.thumbCover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+// App Storeの画面画像は縦長なので、端末の画面のように上側だけ見せる
+.thumbScreenshot {
+  width: 112px;
+  height: 134px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--border-primary, #e5e7eb);
+  border-bottom: none;
+  border-radius: 14px 14px 0 0;
+  background: var(--bg-primary, #ffffff);
+}
+
+.thumbPlaceholder {
+  align-self: center;
+  color: var(--text-tertiary, #9ca3af);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nameBlock {
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary, #111827);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @include stretched-link;
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--text-secondary, #6b7280);
+}
+
+.chip {
+  @include chip;
+}
+
+.chipGood {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.description {
+  min-height: 44px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary, #374151);
+  @include clamp(2);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.stat {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--bg-secondary, #f9fafb);
+}
+
+.statLabel {
+  font-size: 12px;
+  color: var(--text-secondary, #6b7280);
+}
+
+.statValue {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text-primary, #111827);
+  white-space: nowrap;
+}
+
+.statEmpty {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary, #6b7280);
+}
+
+.verified {
+  flex: 0 0 auto;
+  color: #15803d;
+}
+
+.statSub {
+  margin: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--text-secondary, #6b7280);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statSubGood {
+  font-weight: 600;
+  color: #15803d;
+}
+
+.footer {
+  @include footer;
+}
+
+.author {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

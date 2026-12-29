@@ -54,7 +54,7 @@ class Api::V1::PostsController < ApplicationController
           tags: { only: [:id, :name] }
         },
         methods: [:all_images]
-      )
+      ).merge(owner_metrics_json(@post))
     }
   end
 
@@ -70,9 +70,15 @@ class Api::V1::PostsController < ApplicationController
     post_params_without_tags = permit_params.except(:tags)
     post = current_user.posts.build(post_params_without_tags)
     post.published_at = Time.zone.now
+    metric = metric_for(post)
+    if metric&.invalid?
+      render json: { status: 422, errors: metric.errors.full_messages }, status: :unprocessable_entity
+      return
+    end
 
     # 最初にメイン投稿を保存
     if post.save
+      metric&.save!
       # 追加画像の処理（投稿保存後にIDが確定してから）
       if additional_files.any?
         additional_paths = additional_files.map { |file| store_additional_image(post, file) }
@@ -121,7 +127,13 @@ class Api::V1::PostsController < ApplicationController
   def update
     # タグを除外したパラメータで更新
     post_params_without_tags = permit_params.except(:tags)
+    metric = metric_for(@post)
+    if metric&.invalid?
+      render json: { status: 422, errors: metric.errors.full_messages }, status: :unprocessable_entity
+      return
+    end
     if @post.update(post_params_without_tags)
+      metric&.save!
       # タグの更新処理
       if params[:post][:tags].present?
         @post.tags.clear  # 既存のタグをクリア
@@ -142,7 +154,7 @@ class Api::V1::PostsController < ApplicationController
             user: { only: [:id, :name, :remote_avatar_url] },
             tags: { only: [:id, :name] }
           }
-        )
+        ).merge(owner_metrics_json(@post))
       }
     else
       render json: { 
@@ -222,8 +234,36 @@ class Api::V1::PostsController < ApplicationController
     params.require(:post).permit(
       :title, :body, :description, :image_url,
       :repository_name, :repository_url, :repository_description,
-      :product_type, :app_store_url, :web_url,
+      :product_type, :app_store_url, :web_url, :revenue_public,
       tags: []
     )
+  end
+
+  # 今月の売上・ユーザー数（本人の入力）。post[metrics][revenue] / post[metrics][users_count] で受け取る。
+  # 送られてこなければ何もしない。新しい月に両方空なら記録を作らない。
+  def metric_for(post)
+    input = params.dig(:post, :metrics)
+    return nil unless input.respond_to?(:key?)
+
+    month = Date.current.beginning_of_month
+    metric = post.persisted? ? ProductMetric.find_or_initialize_by(post_id: post.id, month: month) : ProductMetric.new(post: post, month: month)
+    metric.revenue = normalize_number(input[:revenue]) if input.key?(:revenue)
+    metric.users_count = normalize_number(input[:users_count]) if input.key?(:users_count)
+    return nil if metric.new_record? && metric.revenue.nil? && metric.users_count.nil?
+
+    metric
+  end
+
+  # 「48,000」のような区切りや前後の空白は取り除く。空なら未入力（nil）。
+  def normalize_number(value)
+    value.to_s.delete(',').strip.presence
+  end
+
+  # 投稿者本人にだけ、今月入力した数字を返す
+  def owner_metrics_json(post)
+    return {} unless current_user && post.user_id == current_user.id
+
+    metric = post.product_metrics.find_by(month: Date.current.beginning_of_month)
+    { current_metrics: { revenue: metric&.revenue, users_count: metric&.users_count } }
   end
 end

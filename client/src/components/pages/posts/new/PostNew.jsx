@@ -9,6 +9,7 @@ import useAuth from '@/hooks/useAuth';
 import TagInput from '@/components/features/TagInput';
 import { safeExternalUrl } from '@/utils/safeUrl';
 import ProductFields from '@/components/features/ProductFields';
+import ProductMetricsFields from '@/components/features/ProductMetricsFields';
 
 const PostNew = () => {
   const navigate = useNavigate();
@@ -24,6 +25,8 @@ const PostNew = () => {
     product_type: 'other', // ios_app / web_service / other
     app_store_url: '',
     web_url: '',
+    metrics: { revenue: '', users_count: '' }, // 今月の売上・ユーザー数（任意）
+    revenue_public: true,
   }); 
   const [imagePreviews, setImagePreviews] = useState([]); // 複数画像プレビュー用の状態
   const [currentPreviewIndex, setCurrentPreviewIndex] = useState(0);
@@ -234,6 +237,11 @@ const PostNew = () => {
       formDataToSend.append('post[web_url]', formData.web_url);
     }
 
+    // 今月の売上・ユーザー数と、売上を公開するか
+    formDataToSend.append('post[metrics][revenue]', formData.metrics.revenue);
+    formDataToSend.append('post[metrics][users_count]', formData.metrics.users_count);
+    formDataToSend.append('post[revenue_public]', formData.revenue_public ? 'true' : 'false');
+
     // GitHubリポジトリ情報を追加（データベースカラム名に合わせる）
     if (formData.github_repository) {
       formDataToSend.append('post[repository_name]', formData.github_repository.name);
@@ -326,6 +334,19 @@ const PostNew = () => {
           appStoreUrl={formData.app_store_url}
           webUrl={formData.web_url}
           onChange={(name, value) => setFormData((prev) => ({ ...prev, [name]: value }))}
+        />
+
+        <ProductMetricsFields
+          revenue={formData.metrics.revenue}
+          usersCount={formData.metrics.users_count}
+          revenuePublic={formData.revenue_public}
+          onChange={(name, value) =>
+            setFormData((prev) =>
+              name === 'revenue_public'
+                ? { ...prev, revenue_public: value }
+                : { ...prev, metrics: { ...prev.metrics, [name]: value } }
+            )
+          }
         />
 
         <div className={styles.formGroup}>

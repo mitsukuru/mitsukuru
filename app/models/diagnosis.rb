@@ -10,6 +10,7 @@ class Diagnosis < ApplicationRecord
 
   belongs_to :post, optional: true
   belongs_to :user, optional: true
+  has_many :consultations, dependent: :nullify
 
   serialize :signals, JSON
   serialize :result, JSON

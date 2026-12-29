@@ -60,6 +60,9 @@ module Diagnostics
         'release_notes' => result['releaseNotes'].to_s.truncate(1000),
         'description' => result['description'].to_s.truncate(4000),
         'screenshot_count' => Array(result['screenshotUrls']).size,
+        # ホームのカードに出すアイコンと画面画像（App Storeの公開画像）
+        'icon_url' => result['artworkUrl512'] || result['artworkUrl100'],
+        'screenshot_urls' => Array(result['screenshotUrls']).first(3),
         'ipad_screenshot_count' => Array(result['ipadScreenshotUrls']).size,
         'languages' => Array(result['languageCodesISO2A']),
         'file_size_mb' => (result['fileSizeBytes'].to_f / 1_048_576).round(1),
