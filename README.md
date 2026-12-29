@@ -133,7 +133,7 @@ cd client && npm run dev
 # GitHub OAuth設定（環境変数があれば credentials より優先する）
 GITHUB_CLIENT_ID=your_github_client_id
 GITHUB_CLIENT_SECRET=your_github_client_secret
-GITHUB_CALLBACK_URL=http://localhost:3000/api/v1/callback/github
+GITHUB_CALLBACK_URL=http://127.0.0.1:3000/api/v1/callback?provider=github
 
 # AI診断（両方を設定したときだけAIを使う。なければルールだけで診断する）
 OPENAI_API_KEY=your_openai_api_key
@@ -172,7 +172,7 @@ FRONTEND_URL=http://localhost:5173
 ### GitHub OAuth アプリの設定
 1. GitHub Settings → Developer settings → OAuth Apps
 2. 新しいOAuthアプリを作成
-3. Authorization callback URL: `http://localhost:3000/api/v1/callback/github`
+3. Authorization callback URL: `http://127.0.0.1:3000/api/v1/callback?provider=github`
 
 ## 📁 プロジェクト構成
 
