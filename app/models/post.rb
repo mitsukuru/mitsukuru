@@ -1,4 +1,8 @@
 class Post < ApplicationRecord
+  include Visibility
+
+  has_many :content_views, as: :viewable, dependent: :delete_all
+
   # プロダクトの種類。診断で使う公開データの取り方が種類ごとに変わる。
   PRODUCT_TYPES = %w[ios_app web_service other].freeze
   # 例: https://apps.apple.com/jp/app/some-app/id123456789

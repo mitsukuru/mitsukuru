@@ -22,8 +22,8 @@ class Api::V1::TagsController < ApplicationController
       tag: {
         id: @tag.id,
         name: @tag.name,
-        posts_count: @tag.posts.count,
-        posts: @tag.posts.includes(:user, :tags).map { |post|
+        posts_count: @tag.posts.visible_to(current_user).count,
+        posts: @tag.posts.visible_to(current_user).includes(:user, :tags).map { |post|
           {
             id: post.id,
             title: post.title,

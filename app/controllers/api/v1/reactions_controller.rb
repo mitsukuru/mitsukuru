@@ -1,5 +1,6 @@
 class Api::V1::ReactionsController < ApplicationController
-  before_action :set_post
+  # 一括取得（batch）は投稿を1件に決めないので、投稿の読み込みをしない
+  before_action :set_post, except: [:batch]
   before_action :authenticate_user_for_reactions, only: [:toggle]
   
   # GET /api/v1/posts/:post_id/reactions
@@ -57,8 +58,8 @@ class Api::V1::ReactionsController < ApplicationController
       return
     end
 
-    # 最大100投稿まで制限（パフォーマンス保護）
-    post_ids = post_ids.first(100)
+    # 最大100投稿まで制限（パフォーマンス保護）。見る権限のある投稿だけにする
+    post_ids = Post.visible_to(current_user).where(id: post_ids.first(100)).pluck(:id)
     
     reactions_data = Reaction.stats_for_posts(post_ids)
     
@@ -80,7 +81,7 @@ class Api::V1::ReactionsController < ApplicationController
   private
 
   def set_post
-    @post = Post.find(params[:post_id])
+    @post = Post.visible_to(current_user).find(params[:post_id])
   rescue ActiveRecord::RecordNotFound
     render json: {
       status: 404,

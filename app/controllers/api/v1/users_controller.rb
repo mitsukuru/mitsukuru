@@ -7,7 +7,8 @@ class Api::V1::UsersController < ApplicationController
 
   def show
     user = User.find(params[:id])
-    posts = user.posts.includes(:tags)
+    # 見る人に見せてよい投稿だけで集計する
+    posts = user.posts.visible_to(current_user).includes(:tags)
     
     # プロダクトの統計情報を計算
     total_posts = posts.count
@@ -19,7 +20,7 @@ class Api::V1::UsersController < ApplicationController
     
     # タグ別投稿数（上位10個）
     popular_tags = Tag.joins(:posts)
-                      .where(posts: { user_id: user.id })
+                      .where(posts: { id: posts.select(:id) })
                       .group('tags.name')
                       .order('COUNT(posts.id) DESC')
                       .limit(10)
