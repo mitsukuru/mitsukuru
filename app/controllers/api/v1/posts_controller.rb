@@ -9,11 +9,12 @@ class Api::V1::PostsController < ApplicationController
   before_action :check_post_owner, only: [:update, :destroy]
 
   def index
-    posts = Post.includes(:user, :comments, :reactions, :tags).order(published_at: :desc)
+    posts = Post.visible_to(current_user).includes(:user, :tags).order(published_at: :desc)
     
-    # リアクションデータを一括取得（N+1問題対策）
+    # リアクションデータとコメント数を一括取得（N+1問題対策）
     post_ids = posts.pluck(:id)
     reactions_data = Reaction.stats_for_posts(post_ids)
+    comments_counts = Comment.where(post_id: post_ids).group(:post_id).count
     
     # ログインユーザーのリアクション状態を一括取得
     user_reactions_data = {}
@@ -31,7 +32,7 @@ class Api::V1::PostsController < ApplicationController
         },
         methods: [:all_images]
       ).merge(
-        comments_count: post.comments_count,
+        comments_count: comments_counts[post.id] || 0,
         reactions: reactions_data[post.id] || {},
         user_reactions: user_reactions_data[post.id] || {}
       )
@@ -44,6 +45,7 @@ class Api::V1::PostsController < ApplicationController
   end
 
   def show
+    ContentView.record(viewable: @post, viewer: current_user)
     render json: { 
       status: 200, 
       post: @post.as_json(
@@ -165,6 +167,8 @@ class Api::V1::PostsController < ApplicationController
 
   def set_post
     @post = Post.find_by(id: params[:id])
+    # 見る権限のない投稿は、存在しないものとして扱う
+    @post = nil if @post && !@post.visible_to?(current_user)
     unless @post
       render json: { 
         status: 404, 

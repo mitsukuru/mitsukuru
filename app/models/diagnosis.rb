@@ -1,5 +1,7 @@
 # プロダクトの公開データをもとにしたAI診断の1回分
 class Diagnosis < ApplicationRecord
+  include Visibility
+
   KINDS = %w[ios_app web_service].freeze
   STATUSES = %w[pending running succeeded failed].freeze
 

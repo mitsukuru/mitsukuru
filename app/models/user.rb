@@ -10,6 +10,9 @@ class User < ApplicationRecord
   has_many :notifications, dependent: :destroy
   has_many :login_codes, dependent: :delete_all
   has_many :diagnoses, dependent: :nullify
+  has_many :organization_memberships, dependent: :destroy
+  has_many :organizations, through: :organization_memberships
+  has_many :content_views, foreign_key: :viewer_id, dependent: :nullify, inverse_of: :viewer
   accepts_nested_attributes_for :authentications
   
   # 未読通知数を取得
@@ -17,9 +20,18 @@ class User < ApplicationRecord
     notifications.unread.count
   end
   
+  # アカウント種別。企業（company）は組織に所属して使う（v3のスカウト用）
+  ACCOUNT_TYPES = %w[individual company].freeze
+
   # Validations
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :name, presence: true
+  validates :account_type, inclusion: { in: ACCOUNT_TYPES }
+
+  # 企業にだけ公開された実績を見られる人
+  def company_member?
+    account_type == 'company' && organization_memberships.exists?
+  end
   
   # Callbacks
   before_save :downcase_email

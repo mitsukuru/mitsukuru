@@ -56,7 +56,7 @@ class Api::V1::CommentsController < ApplicationController
   private
 
   def set_post
-    @post = Post.find(params[:post_id])
+    @post = Post.visible_to(current_user).find(params[:post_id])
   rescue ActiveRecord::RecordNotFound
     render json: { error: '投稿が見つかりません' }, status: :not_found
   end

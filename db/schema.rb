@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_29_100000) do
   create_table "authentications", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "provider", null: false
@@ -32,6 +32,18 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
     t.index ["user_id"], name: "index_comments_on_user_id"
   end
 
+  create_table "content_views", force: :cascade do |t|
+    t.integer "viewer_id"
+    t.integer "organization_id"
+    t.string "viewable_type", null: false
+    t.integer "viewable_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["organization_id"], name: "index_content_views_on_organization_id"
+    t.index ["viewable_type", "viewable_id", "created_at"], name: "index_content_views_on_viewable_and_time"
+    t.index ["viewable_type", "viewable_id"], name: "index_content_views_on_viewable"
+    t.index ["viewer_id"], name: "index_content_views_on_viewer_id"
+  end
+
   create_table "diagnoses", force: :cascade do |t|
     t.string "token", null: false
     t.integer "post_id"
@@ -51,6 +63,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
     t.datetime "completed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "visibility", default: "private", null: false
     t.index ["post_id"], name: "index_diagnoses_on_post_id"
     t.index ["requester_digest", "created_at"], name: "index_diagnoses_on_requester_digest_and_created_at"
     t.index ["target_kind", "genre"], name: "index_diagnoses_on_target_kind_and_genre"
@@ -96,6 +109,25 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "organization_memberships", force: :cascade do |t|
+    t.integer "organization_id", null: false
+    t.integer "user_id", null: false
+    t.string "role", default: "member", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organization_id", "user_id"], name: "index_organization_memberships_on_organization_id_and_user_id", unique: true
+    t.index ["organization_id"], name: "index_organization_memberships_on_organization_id"
+    t.index ["user_id"], name: "index_organization_memberships_on_user_id"
+  end
+
+  create_table "organizations", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slug"], name: "index_organizations_on_slug", unique: true
+  end
+
   create_table "post_tags", force: :cascade do |t|
     t.integer "post_id", null: false
     t.integer "tag_id", null: false
@@ -123,9 +155,11 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
     t.string "app_store_url"
     t.string "app_store_id"
     t.string "web_url"
+    t.string "visibility", default: "public", null: false
     t.index ["app_store_id"], name: "index_posts_on_app_store_id"
     t.index ["product_type"], name: "index_posts_on_product_type"
     t.index ["user_id"], name: "index_posts_on_user_id"
+    t.index ["visibility"], name: "index_posts_on_visibility"
   end
 
   create_table "reactions", force: :cascade do |t|
@@ -161,18 +195,23 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_14_140000) do
     t.boolean "onboarding_completed", default: false
     t.datetime "first_login_at"
     t.string "api_token"
+    t.string "account_type", default: "individual", null: false
     t.index ["api_token"], name: "index_users_on_api_token", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
   end
 
   add_foreign_key "comments", "posts"
   add_foreign_key "comments", "users"
+  add_foreign_key "content_views", "organizations"
+  add_foreign_key "content_views", "users", column: "viewer_id"
   add_foreign_key "diagnoses", "posts"
   add_foreign_key "diagnoses", "users"
   add_foreign_key "login_codes", "users"
   add_foreign_key "messages", "users", column: "receiver_id"
   add_foreign_key "messages", "users", column: "sender_id"
   add_foreign_key "notifications", "users"
+  add_foreign_key "organization_memberships", "organizations"
+  add_foreign_key "organization_memberships", "users"
   add_foreign_key "post_tags", "posts"
   add_foreign_key "post_tags", "tags"
   add_foreign_key "posts", "users"
