@@ -20,10 +20,9 @@ class Api::V1::DiagnosesController < ApplicationController
       target = Diagnostics::Target.from_url(params[:url])
     end
 
-    existing = Diagnosis.in_progress_for(kind: target.kind, key: target.key) ||
-               Diagnosis.reusable_for(kind: target.kind, key: target.key)
+    existing = reusable_for_requester(target)
     if existing
-      render json: { diagnosis: existing.as_api_json, reused: true }, status: :ok
+      render json: { diagnosis: diagnosis_json(existing), reused: true }, status: :ok
       return
     end
 
@@ -39,18 +38,39 @@ class Api::V1::DiagnosesController < ApplicationController
     )
     DiagnosisJob.perform_later(diagnosis.id)
 
-    render json: { diagnosis: diagnosis.as_api_json, reused: false }, status: :accepted
+    render json: { diagnosis: diagnosis_json(diagnosis), reused: false }, status: :accepted
   rescue Diagnostics::Target::InvalidUrl => e
     render_error(e.message, :unprocessable_entity)
   end
 
   # GET /api/v1/diagnoses/:token
-  # 推測できないトークンを知っている人だけが見られる
+  # 推測できないトークンで探す。非公開の結果は本人だけが見られる
   def show
     diagnosis = Diagnosis.find_by(token: params[:id].to_s)
-    return render_error('診断結果が見つかりません', :not_found) unless diagnosis
+    return render_error('診断結果が見つかりません', :not_found) unless diagnosis&.viewable_by?(current_user)
 
-    render json: { diagnosis: diagnosis.as_api_json }
+    render json: { diagnosis: diagnosis_json(diagnosis) }
+  end
+
+  # PATCH /api/v1/diagnoses/:token { visibility: "public" | "private" }
+  # 公開するかは本人が選ぶ。持ち主のいない診断は、ここで自分のものとして引き取る
+  def update
+    return require_login unless logged_in?
+
+    diagnosis = Diagnosis.find_by(token: params[:id].to_s)
+    return render_error('診断結果が見つかりません', :not_found) unless diagnosis&.editable_by?(current_user)
+
+    visibility = params[:visibility].to_s
+    unless Diagnosis::SHAREABLE_VISIBILITIES.include?(visibility)
+      return render_error('公開設定は「公開」か「非公開」を選んでください', :unprocessable_entity)
+    end
+    if visibility == 'public' && diagnosis.status != 'succeeded'
+      return render_error('診断が終わってから公開できます', :unprocessable_entity)
+    end
+
+    diagnosis.user ||= current_user
+    diagnosis.update!(visibility: visibility)
+    render json: { diagnosis: diagnosis_json(diagnosis) }
   end
 
   # GET /api/v1/posts/:post_id/diagnoses/latest （投稿者本人のみ）
@@ -61,10 +81,28 @@ class Api::V1::DiagnosesController < ApplicationController
     return render_error('投稿が見つかりません', :not_found) unless post
 
     diagnosis = post.diagnoses.order(created_at: :desc).first
-    render json: { diagnosis: diagnosis&.as_api_json }
+    render json: { diagnosis: diagnosis && diagnosis_json(diagnosis) }
   end
 
   private
+
+  # 同じURLの診断が最近あれば使い回す（AIの費用と外部への負荷を抑える）。
+  # 持ち主が違うときは、結果を依頼した人用に複製する。他人の非公開の診断をそのまま見せないため。
+  # 診断中で複製できないときは使い回さない。
+  def reusable_for_requester(target)
+    existing = Diagnosis.in_progress_for(kind: target.kind, key: target.key) ||
+               Diagnosis.reusable_for(kind: target.kind, key: target.key)
+    return nil unless existing
+    return existing if existing.user_id == current_user&.id
+
+    existing.status == 'succeeded' ? existing.copy_for(current_user) : nil
+  end
+
+  def diagnosis_json(diagnosis)
+    json = diagnosis.as_api_json(viewer: current_user)
+    json[:share_url] = diagnosis.visibility == 'public' ? "#{request.base_url}/share/diagnoses/#{diagnosis.token}" : nil
+    json
+  end
 
   def rate_limited?
     if current_user
