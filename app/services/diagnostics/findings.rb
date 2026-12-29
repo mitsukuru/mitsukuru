@@ -37,10 +37,67 @@ module Diagnostics
         when 'web_service' then web_findings
         else []
         end
-      list.sort_by { |f| [SEVERITY_ORDER.fetch(f['severity']), f['id']] }
+      self.class.sort(list)
     end
 
     # 低評価レビューの不満を分類して数える（AIへの材料と画面表示に使う）
+    def self.sort(list)
+      list.sort_by { |f| [SEVERITY_ORDER.fetch(f['severity']), f['id']] }
+    end
+
+    # 同じジャンル（・規模）の中央値と比べて、はっきり劣っている項目を所見にする。
+    # 同じ観点の所見がすでにあるとき（例：スクリーンショットが3枚未満）は重ねない。
+    def self.from_benchmark(benchmark, existing_ids)
+      return [] unless benchmark.is_a?(Hash) && benchmark['available']
+
+      items = Array(benchmark['items']).index_by { |i| i['key'] }
+      scope = benchmark['scope'] == 'same_genre_and_scale' ? '同じジャンル・同じ規模' : '同じジャンル'
+      peers = "#{scope}のアプリ#{benchmark['peer_count']}件"
+      build = lambda do |id, category, severity, title, detail, evidence, suggestion|
+        { 'id' => id, 'category' => category, 'severity' => severity, 'title' => title,
+          'detail' => detail, 'evidence' => evidence, 'suggestion' => suggestion, 'source' => 'benchmark' }
+      end
+      list = []
+
+      if (shots = items['screenshot_count']) && !existing_ids.include?('ios_few_screenshots') &&
+         shots['median'].to_f - shots['mine'].to_f >= 2
+        list << build.call('ios_screenshots_below_peers', 'marketing', 'medium',
+                           "スクリーンショットが#{scope}より少ない",
+                           "#{peers}と比べて、見せている画面が少なめです。",
+                           "あなた: #{shots['mine']}枚／中央値: #{shots['median'].to_f.round}枚（#{peers}）",
+                           "中央値の#{shots['median'].to_f.ceil}枚を目安に、主な機能と使う場面を見せる画像を足す")
+      end
+
+      if (desc = items['description_length']) && !existing_ids.include?('ios_short_description') &&
+         desc['mine'].to_f < desc['median'].to_f * 0.5
+        list << build.call('ios_description_below_peers', 'marketing', 'low',
+                           "説明文が#{scope}より短い",
+                           "#{peers}の半分以下の長さで、伝えきれていない可能性があります。",
+                           "あなた: #{desc['mine']}文字／中央値: #{desc['median'].to_f.round}文字（#{peers}）",
+                           '誰のどんな困りごとを解決するか、主な機能、ほかのアプリとの違いを書き足す')
+      end
+
+      if (days = items['days_since_update']) && !existing_ids.include?('ios_stale') &&
+         days['mine'].to_f > [days['median'].to_f * 3, 90].max
+        list << build.call('ios_update_slower_than_peers', 'technical', 'medium',
+                           "更新の間隔が#{scope}より空いている",
+                           "#{peers}はもっと短い間隔で更新しています。",
+                           "最終更新から: #{days['mine']}日／中央値: #{days['median'].to_f.round}日（#{peers}）",
+                           '小さな改善でもよいので、定期的にアップデートを出す')
+      end
+
+      if (count = items['rating_count']) && !existing_ids.include?('ios_few_ratings') &&
+         count['mine'].to_f < count['median'].to_f * 0.5
+        list << build.call('ios_ratings_below_peers', 'marketing', 'low',
+                           "評価の数が#{scope}より少ない",
+                           "#{peers}の半分以下で、ストアで信頼されにくくなります。",
+                           "あなた: #{count['mine']}件／中央値: #{count['median'].to_f.round}件（#{peers}）",
+                           '満足した操作の直後など、よいタイミングでアプリ内のレビュー依頼を出す')
+      end
+
+      list
+    end
+
     def self.review_topics(reviews)
       low = Array(reviews)
       REVIEW_TOPICS.filter_map do |key, topic|

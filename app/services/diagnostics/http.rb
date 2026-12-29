@@ -13,8 +13,17 @@ module Diagnostics
 
     Response = Struct.new(:status, :headers, :body, :final_url, :elapsed_ms, keyword_init: true)
 
-    # 決まったAPI（Appleの公開エンドポイント）からJSONを取る
-    def get_json(url)
+    MAX_JSON_REDIRECTS = 3
+    # JSONの取得で転送を許すホスト（Appleの公開API: itunes.apple.com など）
+    APPLE_HOSTS = /(\A|\.)apple\.com\z/
+
+    def initialize(json_redirect_hosts: APPLE_HOSTS)
+      @json_redirect_hosts = json_redirect_hosts
+    end
+
+    # 決まったAPI（Appleの公開エンドポイント）からJSONを取る。
+    # Appleは別のURLへ転送することがあるため、転送先が許可したホストなら追いかける。
+    def get_json(url, redirects_left: MAX_JSON_REDIRECTS)
       uri = URI(url)
       request = Net::HTTP::Get.new(uri)
       request['User-Agent'] = USER_AGENT
@@ -23,6 +32,18 @@ module Diagnostics
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https',
                                  open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|
         http.request(request)
+      end
+
+      if response.is_a?(Net::HTTPRedirection)
+        raise FetchError, '転送が多すぎます' unless redirects_left.positive?
+
+        location = URI.join(uri.to_s, response['location'].to_s)
+        unless location.host.to_s.match?(@json_redirect_hosts) && %w[https http].include?(location.scheme) &&
+               (location.scheme == 'https' || uri.scheme == 'http')
+          raise FetchError, "想定外の転送先です（#{location.host}）"
+        end
+
+        return get_json(location.to_s, redirects_left: redirects_left - 1)
       end
       raise FetchError, "HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
 

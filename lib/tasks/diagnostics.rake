@@ -69,6 +69,10 @@ namespace :diagnostics do
         Array(r['top_improvements']).first(3).each_with_index do |t, i|
           puts "  改善#{i + 1}: #{t['title']}"
         end
+        reviews = d.signals.is_a?(Hash) ? (d.signals['reviews'] || {}) : {}
+        line = "  レビュー: 取得 #{reviews['fetched_count'].to_i}件（低評価 #{reviews['low_rating_count'].to_i}件）"
+        line += " ※取得エラー: #{Array(reviews['fetch_errors']).first}" if Array(reviews['fetch_errors']).any?
+        puts line
         topics = Array(r['review_topics']).map { |t| "#{t['label']} #{t['count']}" }
         puts "  低評価の不満: #{topics.any? ? topics.join('、') : 'なし'}"
       end

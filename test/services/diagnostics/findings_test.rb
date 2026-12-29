@@ -53,6 +53,30 @@ class Diagnostics::FindingsTest < ActiveSupport::TestCase
     assert_equal [['ads', 2]], Diagnostics::Findings.review_topics(ads).map { |t| [t['key'], t['count']] }
   end
 
+  test "比較で中央値よりはっきり劣る項目だけを所見にする" do
+    benchmark = {
+      'available' => true, 'scope' => 'same_genre', 'peer_count' => 20,
+      'items' => [
+        { 'key' => 'screenshot_count', 'mine' => 4, 'median' => 6.0 },
+        { 'key' => 'description_length', 'mine' => 92, 'median' => 780.0 },
+        { 'key' => 'days_since_update', 'mine' => 40, 'median' => 30.0 },
+        { 'key' => 'rating_count', 'mine' => 30, 'median' => 40.0 }
+      ]
+    }
+    found = Diagnostics::Findings.from_benchmark(benchmark, [])
+    assert_equal %w[ios_screenshots_below_peers ios_description_below_peers], found.map { |f| f['id'] }
+    assert_match '同じジャンル', found.first['title']
+    assert_match '中央値: 6枚', found.first['evidence']
+    assert_match '中央値の6枚', found.first['suggestion']
+
+    # 同じ観点の所見がすでにあるときは重ねない
+    assert_equal ['ios_description_below_peers'],
+                 Diagnostics::Findings.from_benchmark(benchmark, ['ios_few_screenshots']).map { |f| f['id'] }
+
+    # 比較が出せないときは何も足さない
+    assert_empty Diagnostics::Findings.from_benchmark({ 'available' => false }, [])
+  end
+
   test "Webサービスの所見を出す" do
     signals = Diagnostics::WebCollector.new('http://example.com', http: DiagnosticsTestHelper::FakeHttp.new(elapsed_ms: 3500)).call
     ids = Diagnostics::Findings.new(signals).call.map { |f| f['id'] }

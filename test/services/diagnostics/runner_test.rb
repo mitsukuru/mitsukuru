@@ -54,6 +54,40 @@ class Diagnostics::RunnerTest < ActiveSupport::TestCase
     assert_equal 5.0, shots['median']
   end
 
+  test "同じジャンル・同じ規模より劣っている点を、改善の候補に入れる" do
+    6.times do |i|
+      Diagnosis.create!(target_kind: 'ios_app', target_key: "peer#{i}", target_url: 'https://apps.apple.com/app/id1',
+                        status: 'succeeded', genre: 'Finance', completed_at: 1.day.ago,
+                        result: { 'metrics' => { 'screenshot_count' => 5, 'rating_count' => 90 + i,
+                                                 'days_since_update' => 30, 'description_length' => 800 } })
+    end
+
+    diagnosis = Diagnostics::Runner.new(new_diagnosis, http: DiagnosticsTestHelper::FakeHttp.new, use_ai: false).call
+    ids = diagnosis.result['findings'].map { |f| f['id'] }
+
+    # 評価の数 42件 は中央値（92.5件）の半分以下
+    assert_includes ids, 'ios_ratings_below_peers'
+    rating = diagnosis.result['findings'].find { |f| f['id'] == 'ios_ratings_below_peers' }
+    assert_match '同じジャンル・同じ規模', rating['title']
+    assert_match '42件', rating['evidence']
+    # スクリーンショット（2枚）は「3枚未満」の所見がすでにあるので重ねない
+    assert_includes ids, 'ios_few_screenshots'
+    assert_not_includes ids, 'ios_screenshots_below_peers'
+    # 重要度の順に並ぶ
+    order = Diagnostics::Findings::SEVERITY_ORDER
+    assert_equal ids, diagnosis.result['findings'].sort_by { |f| [order[f['severity']], f['id']] }.map { |f| f['id'] }
+  end
+
+  test "レビューが取れなかったときは、理由を結果に残して診断は続ける" do
+    http = DiagnosticsTestHelper::FakeHttp.new(review_error: 'HTTP 403')
+    diagnosis = Diagnostics::Runner.new(new_diagnosis, http: http, use_ai: false).call
+
+    assert_equal 'succeeded', diagnosis.status
+    assert_equal 0, diagnosis.signals.dig('reviews', 'fetched_count')
+    assert_includes diagnosis.signals.dig('reviews', 'fetch_errors').first, 'HTTP 403'
+    assert diagnosis.result['data_notes'].any? { |n| n.include?('レビューの一部を取得できませんでした') }
+  end
+
   test "取得に失敗したら、利用者に見せられる理由つきで失敗にする" do
     failing = Class.new(DiagnosticsTestHelper::FakeHttp) do
       def get_web_page(_url)

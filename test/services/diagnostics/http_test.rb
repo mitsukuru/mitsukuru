@@ -33,6 +33,21 @@ class Diagnostics::HttpTest < ActiveSupport::TestCase
     assert_match '公開されていないアドレス', error.message
   end
 
+  test "JSONの取得で、許可したホストへの転送は追いかける" do
+    http = Diagnostics::Http.new(json_redirect_hosts: /\A127\.0\.0\.1\z/)
+    json = http.get_json("http://127.0.0.1:#{@port}/json-start")
+    assert_equal '1', json.dig('feed', 'entry', 0, 'im:rating', 'label')
+  end
+
+  test "JSONの取得で、許可していないホストへの転送は追いかけない" do
+    http = Diagnostics::Http.new(json_redirect_hosts: /\A127\.0\.0\.1\z/)
+    error = assert_raises(Diagnostics::Http::FetchError) { http.get_json("http://127.0.0.1:#{@port}/json-evil") }
+    assert_match 'evil.example.com', error.message
+    assert 'itunes.apple.com'.match?(Diagnostics::Http::APPLE_HOSTS)
+    assert_not 'apple.com.evil.example'.match?(Diagnostics::Http::APPLE_HOSTS)
+    assert_not 'notapple.com'.match?(Diagnostics::Http::APPLE_HOSTS)
+  end
+
   private
 
   # このテストのためだけに、ローカルアドレスへの接続を許可する
@@ -46,7 +61,14 @@ class Diagnostics::HttpTest < ActiveSupport::TestCase
       request_line = client.gets.to_s
       while (line = client.gets) && line != "\r\n"; end
       path = request_line.split[1]
-      if path == '/start'
+      if path == '/json-start'
+        client.write "HTTP/1.1 302 Found\r\nLocation: /json-final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+      elsif path == '/json-evil'
+        client.write "HTTP/1.1 302 Found\r\nLocation: http://evil.example.com/steal\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+      elsif path == '/json-final'
+        body = '{"feed":{"entry":[{"im:rating":{"label":"1"}}]}}'
+        client.write "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}"
+      elsif path == '/start'
         client.write "HTTP/1.1 301 Moved Permanently\r\nLocation: /final?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
       else
         body = '<html><body>final page</body></html>'
