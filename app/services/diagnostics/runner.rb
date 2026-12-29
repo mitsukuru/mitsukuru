@@ -25,6 +25,8 @@ module Diagnostics
       metrics = metrics_for(signals)
       genre = signals.dig('app', 'genre')
       benchmark = Diagnostics::Benchmark.new(kind: @diagnosis.target_kind, genre: genre, target_key: @diagnosis.target_key, metrics: metrics).call
+      # 同じジャンル（・規模）と比べて劣っている点も、改善の候補に入れる
+      findings = Findings.sort(findings + Findings.from_benchmark(benchmark, findings.map { |f| f['id'] }))
 
       advice, ai_model = advice_for(signals, findings, review_topics, benchmark)
 
@@ -46,7 +48,7 @@ module Diagnostics
           'review_topics' => review_topics,
           'metrics' => metrics,
           'benchmark' => benchmark,
-          'data_notes' => data_notes
+          'data_notes' => data_notes(signals)
         }
       )
       @diagnosis
@@ -129,10 +131,13 @@ module Diagnostics
       end
     end
 
-    def data_notes
+    def data_notes(signals)
       if @diagnosis.target_kind == 'ios_app'
-        ['日本のApp Storeの公開データをもとにしています。',
-         'レビューは直近のものだけを取得しているため、全体の傾向とずれることがあります。']
+        notes = ['日本のApp Storeの公開データをもとにしています。',
+                 'レビューは直近のものだけを取得しているため、全体の傾向とずれることがあります。']
+        errors = Array(signals.dig('reviews', 'fetch_errors'))
+        notes << "レビューの一部を取得できませんでした（#{errors.first}）。ユーザーの声の評価は参考程度に見てください。" if errors.any?
+        notes
       else
         ['公開されているページ（1ページ分）の内容と応答ヘッダーをもとにしています。',
          '応答時間は診断時に1回だけ計測した値です。']

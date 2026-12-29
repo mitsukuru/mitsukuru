@@ -3,15 +3,18 @@ module DiagnosticsTestHelper
   FIXTURES = Rails.root.join('test/fixtures/files/diagnostics')
 
   class FakeHttp
-    def initialize(html: nil, headers: {}, status: 200, elapsed_ms: 120, final_url: nil)
+    def initialize(html: nil, headers: {}, status: 200, elapsed_ms: 120, final_url: nil, review_error: nil)
       @html = html
       @headers = headers
       @status = status
       @elapsed_ms = elapsed_ms
       @final_url = final_url
+      @review_error = review_error
     end
 
     def get_json(url)
+      raise Diagnostics::Http::FetchError, @review_error if @review_error && url.include?('customerreviews')
+
       if url.include?('/lookup')
         JSON.parse(File.read(FIXTURES.join('ios_lookup.json')))
       elsif url.include?('page=1')

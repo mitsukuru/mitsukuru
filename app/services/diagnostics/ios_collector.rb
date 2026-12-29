@@ -70,12 +70,15 @@ module Diagnostics
 
     def fetch_reviews
       reviews = []
+      @review_errors = []
       REVIEW_PAGES.times do |i|
         url = format(REVIEWS_URL, page: i + 1, id: @app_id) + "?#{URI.encode_www_form(cc: @country)}"
         entries = begin
           Array.wrap(@http.get_json(url).dig('feed', 'entry'))
-        rescue Http::FetchError
-          [] # レビューが取れなくても、アプリ情報だけで診断を続ける
+        rescue Http::FetchError => e
+          # レビューが取れなくても、アプリ情報だけで診断を続ける。ただし理由は結果に残す
+          @review_errors << "#{i + 1}ページ目: #{e.message}"
+          []
         end
         page_reviews = entries.filter_map { |entry| parse_review(entry) }
         break if page_reviews.empty?
@@ -105,7 +108,8 @@ module Diagnostics
         'low_rating_count' => low.size,
         'average_of_fetched' => reviews.any? ? (reviews.sum { |r| r['rating'] }.to_f / reviews.size).round(2) : nil,
         'recent' => reviews.first(30),
-        'low_rating_samples' => low.first(20)
+        'low_rating_samples' => low.first(20),
+        'fetch_errors' => Array(@review_errors)
       }
     end
   end
