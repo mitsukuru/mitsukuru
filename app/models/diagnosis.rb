@@ -51,8 +51,18 @@ class Diagnosis < ApplicationRecord
       ai_used: ai_used,
       completed_at: completed_at,
       created_at: created_at,
-      result: status == 'succeeded' ? result : nil
+      result: status == 'succeeded' ? result_with_current_benchmark : nil
     }
+  end
+
+  # 比較は、診断した時点で比べる相手が少ないと空になる（先に診断したアプリほど空になりやすい）。
+  # 表示のたびに、今ある比較データで計算し直す。保存してある結果そのものは変えない。
+  def result_with_current_benchmark
+    return result unless target_kind == 'ios_app' && result.is_a?(Hash) && result['metrics'].is_a?(Hash)
+
+    benchmark = Diagnostics::Benchmark.new(kind: target_kind, genre: genre, target_key: target_key,
+                                           metrics: result['metrics']).call
+    result.merge('benchmark' => benchmark)
   end
 
   private
