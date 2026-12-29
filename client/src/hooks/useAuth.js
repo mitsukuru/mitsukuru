@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import axios from '@/utils/axiosConfig';
 import API_CONFIG from '@/config/api';
 import { logoutFromServer } from '@/api/authApi';
@@ -55,13 +55,25 @@ const useAuth = () => {
       const response = await axios.get(API_CONFIG.endpoints.me);
       
       const { authenticated, user: userData } = response.data;
-      
-      setIsAuthenticated(authenticated);
-      setUser(authenticated ? userData : null);
-      
-      // 認証成功時にLocalStorageに保存
+
       if (authenticated && userData) {
-        localStorage.setItem('mitsukuru_user', JSON.stringify(userData));
+        // サーバーが返すユーザー情報には api_token が入っていない。
+        // そのまま保存すると、以後のリクエストにトークンが付かずログイン切れになるので、保存済みの情報に重ねる。
+        let stored = {};
+        try {
+          stored = JSON.parse(localStorage.getItem('mitsukuru_user') || '{}') || {};
+        } catch {
+          stored = {};
+        }
+        const merged = { ...stored, ...userData };
+        localStorage.setItem('mitsukuru_user', JSON.stringify(merged));
+        setUser(merged);
+        setIsAuthenticated(true);
+      } else {
+        // サーバー側ではログインしていない（トークンの再発行・ログアウトなど）。古いログイン情報は消す
+        localStorage.removeItem('mitsukuru_user');
+        setUser(null);
+        setIsAuthenticated(false);
       }
     } catch (error) {
       console.error('認証状態の確認に失敗しました:', error);
