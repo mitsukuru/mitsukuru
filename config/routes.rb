@@ -1,7 +1,9 @@
 Rails.application.routes.draw do
+  # 公開した診断結果の共有ページ。SNSのプレビュー用の情報（OGP）を返し、人は結果ページへ移る
+  get "/share/diagnoses/:token" => "shares#diagnosis", as: :diagnosis_share
   namespace :api do
     namespace :v1 do
-      resources :diagnoses, only: [:create, :show]
+      resources :diagnoses, only: [:create, :show, :update]
 
       resources :posts do
         get "diagnoses/latest" => "diagnoses#latest"

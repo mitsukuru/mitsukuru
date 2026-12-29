@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { fetchDiagnosis } from '@/api/diagnosisApi';
 import DiagnosisReport from '@/components/features/DiagnosisReport';
+import DiagnosisShare from '@/components/features/DiagnosisShare';
+import useAuth from '@/hooks/useAuth';
 import styles from './Diagnosis.module.scss';
 
 const POLL_INTERVAL_MS = 2000;
@@ -13,6 +15,18 @@ const DiagnosisResult = () => {
   const [diagnosis, setDiagnosis] = useState(null);
   const [error, setError] = useState('');
   const [timedOut, setTimedOut] = useState(false);
+  const { isAuthenticated } = useAuth();
+
+  // 公開していない結果は検索エンジンに載せない
+  const isPublic = diagnosis?.visibility === 'public';
+  useEffect(() => {
+    if (isPublic) return undefined;
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, [isPublic]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +98,7 @@ const DiagnosisResult = () => {
   return (
     <div className={styles.container}>
       <DiagnosisReport diagnosis={diagnosis} />
+      <DiagnosisShare diagnosis={diagnosis} isAuthenticated={isAuthenticated} onUpdated={setDiagnosis} />
       <Link to="/diagnosis" className={styles.textLink}>別のURLを診断する</Link>
     </div>
   );

@@ -39,11 +39,41 @@ class Diagnosis < ApplicationRecord
                          .order(created_at: :desc).first
   end
 
+  # 公開設定で選べる値（企業にだけ公開は v3 で使う）
+  SHAREABLE_VISIBILITIES = %w[private public].freeze
+
+  # 診断結果を見られるか。
+  #   public  … 誰でも
+  #   private … 本人だけ。未ログインで作った診断（持ち主なし）は、URLを知っている人を本人とみなす
+  def viewable_by?(viewer)
+    return true if visibility == 'public'
+    return true if user_id.nil?
+
+    viewer.present? && viewer.id == user_id
+  end
+
+  # 公開設定を変えられるか。持ち主なしの診断は、ログインした人が自分のものとして引き取れる
+  def editable_by?(viewer)
+    viewer.present? && (user_id.nil? || user_id == viewer.id)
+  end
+
+  # 終わった診断を、別の人のための診断として複製する。
+  # 同じURLの結果を使い回すときに、他人の非公開の診断をそのまま見せないため。
+  def copy_for(owner)
+    Diagnosis.create!(
+      user: owner, target_kind: target_kind, target_key: target_key, target_url: target_url,
+      status: status, error_message: error_message, snapshot_key: snapshot_key, genre: genre,
+      signals: signals, result: result, ai_model: ai_model, ai_used: ai_used, completed_at: completed_at
+    )
+  end
+
   # 画面に返す形。収集した生データ（signals）のうち、表示に要る部分だけを返す。
-  def as_api_json
+  def as_api_json(viewer: nil)
     {
       token: token,
       status: status,
+      visibility: visibility,
+      editable: editable_by?(viewer),
       target_kind: target_kind,
       target_url: target_url,
       post_id: post_id,

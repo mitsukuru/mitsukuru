@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <title><%= @title %></title>
+  <meta name="description" content="<%= @description %>">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Mitsukuru">
+  <meta property="og:title" content="<%= @title %>">
+  <meta property="og:description" content="<%= @description %>">
+  <meta property="og:url" content="<%= @share_url %>">
+  <meta property="og:image" content="<%= @image_url %>">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= @title %>">
+  <meta name="twitter:description" content="<%= @description %>">
+  <meta name="twitter:image" content="<%= @image_url %>">
+  <link rel="canonical" href="<%= @result_url %>">
+  <meta http-equiv="refresh" content="0;url=<%= @result_url %>">
+</head>
+<body>
+  <p><a href="<%= @result_url %>"><%= @name %>のAI診断結果を見る</a></p>
+</body>
+</html>

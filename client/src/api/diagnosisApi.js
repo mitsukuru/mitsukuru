@@ -37,3 +37,13 @@ export const fetchLatestDiagnosis = async (postId) => {
     throw toError(error);
   }
 };
+
+// 公開設定を変える（本人だけ）。visibility は "public" か "private"
+export const updateDiagnosisVisibility = async (token, visibility) => {
+  try {
+    const res = await axios.patch(`${BASE}/diagnoses/${encodeURIComponent(token)}`, { visibility });
+    return res.data.diagnosis;
+  } catch (error) {
+    throw toError(error);
+  }
+};
