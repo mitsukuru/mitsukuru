@@ -4,6 +4,9 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       resources :diagnoses, only: [:create, :show, :update]
+      # ホーム画面のタブ（プロダクト／相談）
+      get "/home/products" => "home#products"
+      resources :consultations, only: [:index]
 
       resources :posts do
         get "diagnoses/latest" => "diagnoses#latest"

@@ -1,0 +1,155 @@
+@use './card' as *;
+
+.card {
+  @include card;
+}
+
+// 上半分：投稿した人のアプリのAI診断結果
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 156px;
+  padding: 14px 18px;
+  background: var(--bg-tertiary, #f3f4f6);
+}
+
+.resultHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #4b5563);
+}
+
+.appName {
+  color: var(--text-primary, #111827);
+}
+
+.headline {
+  margin: -4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text-primary, #111827);
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #4b5563);
+}
+
+.barRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.barLabel {
+  width: 76px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barLabelMine {
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.barTrack {
+  flex: 1;
+}
+
+.barMine,
+.barPeer {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.barMine {
+  background: $accent;
+}
+
+.barPeer {
+  background: #9ca3af;
+}
+
+.barValue {
+  width: 64px;
+  flex: 0 0 auto;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text-primary, #111827);
+}
+
+.note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-secondary, #6b7280);
+}
+
+// 下半分：その結果について聞きたいこと
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--text-secondary, #6b7280);
+}
+
+.title {
+  min-height: 48px;
+  color: var(--text-primary, #111827);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
+  @include clamp(2);
+  @include stretched-link;
+}
+
+.footer {
+  @include footer;
+}
+
+.author {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip {
+  @include chip;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chipWaiting {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.chipSolved {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.action {
+  position: relative;
+  z-index: 1;
+  color: $accent;
+  font-weight: 600;
+  text-decoration: none;
+}

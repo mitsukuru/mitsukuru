@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_29_100000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_29_150000) do
   create_table "authentications", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "provider", null: false
@@ -30,6 +30,34 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_29_100000) do
     t.datetime "updated_at", null: false
     t.index ["post_id"], name: "index_comments_on_post_id"
     t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "consultation_answers", force: :cascade do |t|
+    t.integer "consultation_id", null: false
+    t.integer "user_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["consultation_id"], name: "index_consultation_answers_on_consultation_id"
+    t.index ["user_id"], name: "index_consultation_answers_on_user_id"
+  end
+
+  create_table "consultations", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "post_id"
+    t.integer "diagnosis_id"
+    t.string "finding_id"
+    t.string "title", null: false
+    t.text "body"
+    t.text "context"
+    t.integer "answers_count", default: 0, null: false
+    t.datetime "solved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_consultations_on_created_at"
+    t.index ["diagnosis_id"], name: "index_consultations_on_diagnosis_id"
+    t.index ["post_id"], name: "index_consultations_on_post_id"
+    t.index ["user_id"], name: "index_consultations_on_user_id"
   end
 
   create_table "content_views", force: :cascade do |t|
@@ -156,10 +184,22 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_29_100000) do
     t.string "app_store_id"
     t.string "web_url"
     t.string "visibility", default: "public", null: false
+    t.boolean "revenue_public", default: true, null: false
     t.index ["app_store_id"], name: "index_posts_on_app_store_id"
     t.index ["product_type"], name: "index_posts_on_product_type"
     t.index ["user_id"], name: "index_posts_on_user_id"
     t.index ["visibility"], name: "index_posts_on_visibility"
+  end
+
+  create_table "product_metrics", force: :cascade do |t|
+    t.integer "post_id", null: false
+    t.date "month", null: false
+    t.bigint "revenue"
+    t.integer "users_count"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id", "month"], name: "index_product_metrics_on_post_id_and_month", unique: true
+    t.index ["post_id"], name: "index_product_metrics_on_post_id"
   end
 
   create_table "reactions", force: :cascade do |t|
@@ -202,6 +242,11 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_29_100000) do
 
   add_foreign_key "comments", "posts"
   add_foreign_key "comments", "users"
+  add_foreign_key "consultation_answers", "consultations"
+  add_foreign_key "consultation_answers", "users"
+  add_foreign_key "consultations", "diagnoses"
+  add_foreign_key "consultations", "posts"
+  add_foreign_key "consultations", "users"
   add_foreign_key "content_views", "organizations"
   add_foreign_key "content_views", "users", column: "viewer_id"
   add_foreign_key "diagnoses", "posts"
@@ -215,6 +260,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_29_100000) do
   add_foreign_key "post_tags", "posts"
   add_foreign_key "post_tags", "tags"
   add_foreign_key "posts", "users"
+  add_foreign_key "product_metrics", "posts"
   add_foreign_key "reactions", "posts"
   add_foreign_key "reactions", "users"
 end

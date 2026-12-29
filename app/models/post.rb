@@ -17,6 +17,8 @@ class Post < ApplicationRecord
   has_many :post_tags, dependent: :destroy
   has_many :tags, through: :post_tags
   has_many :diagnoses, dependent: :nullify
+  has_many :product_metrics, dependent: :delete_all
+  has_many :consultations, dependent: :nullify
   mount_uploader :image_url, PostImageUploader
 
   # 追加画像のJSONシリアライズ
