@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Pencil, RefreshCw, Search } from 'lucide-react';
+import { Check, JapaneseYen, Pencil, RefreshCw, Search, Star, Users } from 'lucide-react';
 import useAuth from '@/hooks/useAuth';
 import AppIcon from '@/components/features/home/AppIcon';
 import { fetchDashboard } from '@/api/dashboardApi';
@@ -22,15 +22,27 @@ const Change = ({ value }) =>
 
 Change.propTypes = { value: PropTypes.number };
 
-const SummaryTile = ({ label, value, sub }) => (
+// 合計の数字。ひと目で何の数字か分かるように、アイコンと太字の項目名を付ける
+const SummaryTile = ({ Icon, label, value, sub }) => (
   <div className={styles.tile}>
-    <div className={styles.tileLabel}>{label}</div>
+    <div className={styles.tileHead}>
+      <span className={styles.tileIcon} aria-hidden="true">
+        <Icon size={18} />
+      </span>
+      <span className={styles.tileLabel}>{label}</span>
+      <span className={styles.tileNote}>合計</span>
+    </div>
     <div className={`${styles.tileValue} ${value === '—' ? styles.tileEmpty : ''}`}>{value}</div>
     <div className={styles.tileSub}>{sub || '\u00a0'}</div>
   </div>
 );
 
-SummaryTile.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, sub: PropTypes.node };
+SummaryTile.propTypes = {
+  Icon: PropTypes.elementType.isRequired,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string.isRequired,
+  sub: PropTypes.node,
+};
 
 // 売上の推移（6か月）。今月を濃い色で出す
 const RevenueBars = ({ history }) => {
@@ -235,7 +247,8 @@ const Dashboard = () => {
 
   const { month, totals, products, missing_metrics: missing, consultations } = state.data;
   const missingIds = new Set(missing.map((p) => p.id));
-  const totalsMonth = monthNumber(totals.month);
+  // 今月分が入っていなければ、前の月の合計を出しているので「12月の売上」のように書く
+  const totalsLabel = (name) => (totals.month === month ? `今月の${name}` : `${monthNumber(totals.month)}月の${name}`);
   const currentYear = String(month).slice(0, 4);
 
   return (
@@ -258,17 +271,20 @@ const Dashboard = () => {
 
       <div className={styles.tiles}>
         <SummaryTile
-          label={`${totalsMonth}月の売上（合計）`}
+          Icon={JapaneseYen}
+          label={totalsLabel('売上')}
           value={totals.revenue === null ? '—' : formatYen(totals.revenue)}
           sub={<Change value={totals.revenue_change} />}
         />
         <SummaryTile
-          label={`${totalsMonth}月のユーザー（合計）`}
+          Icon={Users}
+          label={totalsLabel('ユーザー')}
           value={totals.users_count === null ? '—' : `${formatNumber(totals.users_count)}人`}
           sub={<Change value={totals.users_change} />}
         />
         <SummaryTile
-          label="レビュー（合計）"
+          Icon={Star}
+          label="レビュー"
           value={totals.reviews_count === null ? '—' : `${formatNumber(totals.reviews_count)}件`}
           sub={totals.rating_average ? `平均 ★${totals.rating_average}` : null}
         />
