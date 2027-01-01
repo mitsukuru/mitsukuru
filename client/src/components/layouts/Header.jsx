@@ -130,8 +130,8 @@ const Header = () => {
                   id="header-user-menu"
                   className={`${styles.userDropdown} ${userMenu.open ? styles.userDropdownOpen : ''}`}
                 >
-                  <Link to="/home?tab=consultations">相談</Link>
                   <Link to={`/dashboard/${user.id}`}>ダッシュボード</Link>
+                  <Link to="/home?tab=consultations">相談</Link>
                   <Link to="/settings">設定</Link>
                   <button type="button" onClick={logout} className={styles.logoutButton}>
                     ログアウト
