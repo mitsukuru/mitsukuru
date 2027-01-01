@@ -107,7 +107,7 @@ $columns: 200px 150px 260px minmax(0, 1fr);
 // 合計の数字
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -456,9 +456,6 @@ $columns: 200px 150px 260px minmax(0, 1fr);
 
 // 画面が狭いときは1行を2段に分ける
 @media (max-width: 1000px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .columns {
     display: none;
@@ -477,6 +474,11 @@ $columns: 200px 150px 260px minmax(0, 1fr);
 @media (max-width: 600px) {
   .page {
     padding: 88px 16px 40px;
+  }
+
+  .tiles {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
   .banner {

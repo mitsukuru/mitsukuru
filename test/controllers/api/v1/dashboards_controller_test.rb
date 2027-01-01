@@ -87,6 +87,5 @@ class Api::V1::DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[新しい相談 古い相談], body['consultations'].map { |c| c['title'] }
     assert_equal %w[waiting answered], body['consultations'].map { |c| c['status'] }
     assert_equal 'ふたり家計簿', body['consultations'].last['app_name']
-    assert_equal({ 'answered_count' => 1, 'waiting_count' => 1 }, body['consultation_summary'])
   end
 end

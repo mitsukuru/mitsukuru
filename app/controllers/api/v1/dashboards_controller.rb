@@ -25,10 +25,6 @@ class Api::V1::DashboardsController < ApplicationController
       missing_metrics: posts.reject { |p| entered?(by_post[p.id], this_month) }.map { |p| { id: p.id, title: p.title } },
       totals: totals(metrics, diagnoses.values, this_month),
       products: posts.map { |p| product_json(p, summaries[p.id], by_post[p.id] || [], diagnoses[p.id], months) },
-      consultation_summary: {
-        answered_count: current_user.consultations.where(solved_at: nil).where('answers_count > 0').count,
-        waiting_count: current_user.consultations.waiting.count
-      },
       consultations: current_user.consultations.order(created_at: :desc).limit(CONSULTATIONS_LIMIT).map { |c| consultation_json(c) }
     }
   end
