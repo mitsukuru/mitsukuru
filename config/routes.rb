@@ -7,6 +7,8 @@ Rails.application.routes.draw do
       # ホーム画面のタブ（プロダクト／相談）
       get "/home/products" => "home#products"
       resources :consultations, only: [:index]
+      # ログインしている本人のダッシュボード
+      get "/dashboard" => "dashboards#show"
 
       resources :posts do
         get "diagnoses/latest" => "diagnoses#latest"

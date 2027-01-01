@@ -1,260 +1,331 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { fetchUserDashboard } from '@/api/userApi';
+import { useCallback, useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Check, Pencil, RefreshCw, Search } from 'lucide-react';
+import useAuth from '@/hooks/useAuth';
+import AppIcon from '@/components/features/home/AppIcon';
+import { fetchDashboard } from '@/api/dashboardApi';
+import { createDiagnosis } from '@/api/diagnosisApi';
+import { genreLabel } from '@/constants/appGenres';
+import { formatYen, formatNumber, formatChange, formatRelativeTime } from '@/utils/format';
 import styles from './Dashboard.module.scss';
 
-// ── SVG Icons ────────────────────────────────────────────────────────────────
-const IconTrophy = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M8 21h8M12 17v4M7 4H4a1 1 0 0 0-1 1v3a4 4 0 0 0 4 4h.5M17 4h3a1 1 0 0 1 1 1v3a4 4 0 0 1-4 4h-.5" />
-    <path d="M7 4h10v7a5 5 0 0 1-10 0V4z" />
-  </svg>
+const TYPE_LABELS = { ios_app: 'iOS', web_service: 'Webサービス', other: 'その他' };
+
+const monthNumber = (value) => (value ? Number(String(value).slice(5, 7)) : null);
+const editMetricsPath = (postId) => `/post/${postId}?edit=product`;
+
+const Change = ({ value }) =>
+  value === null || value === undefined ? null : (
+    <span className={value > 0 ? styles.good : undefined}>先月比 {formatChange(value)}</span>
+  );
+
+Change.propTypes = { value: PropTypes.number };
+
+const SummaryTile = ({ label, value, sub }) => (
+  <div className={styles.tile}>
+    <div className={styles.tileLabel}>{label}</div>
+    <div className={`${styles.tileValue} ${value === '—' ? styles.tileEmpty : ''}`}>{value}</div>
+    <div className={styles.tileSub}>{sub || '\u00a0'}</div>
+  </div>
 );
 
-const IconGrid = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="3" width="7" height="7" rx="1" />
-    <rect x="14" y="3" width="7" height="7" rx="1" />
-    <rect x="3" y="14" width="7" height="7" rx="1" />
-    <rect x="14" y="14" width="7" height="7" rx="1" />
-  </svg>
-);
+SummaryTile.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, sub: PropTypes.node };
 
-const IconCheck = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-);
-
-// アチーブメント名 → SVGアイコン
-const ACHIEVEMENT_ICONS = {
-  'First Steps': () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="3" />
-      <line x1="12" y1="3" x2="12" y2="6" />
-      <line x1="12" y1="18" x2="12" y2="21" />
-      <line x1="3" y1="12" x2="6" y2="12" />
-      <line x1="18" y1="12" x2="21" y2="12" />
-    </svg>
-  ),
-  'Getting Started': () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 2L9.5 8.5 3 9.27l4.5 4.38L6.18 21 12 17.77 17.82 21l-1.32-7.35L21 9.27l-6.5-.77L12 2z" />
-    </svg>
-  ),
-  'Productive': () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-    </svg>
-  ),
-  'Prolific Creator': () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 21h8M12 17v4M7 4H4a1 1 0 0 0-1 1v3a4 4 0 0 0 4 4h.5M17 4h3a1 1 0 0 1 1 1v3a4 4 0 0 1-4 4h-.5" />
-      <path d="M7 4h10v7a5 5 0 0 1-10 0V4z" />
-    </svg>
-  ),
-  'Tech Explorer': () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-    </svg>
-  ),
-  'Full Stack': () => (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="12 2 2 7 12 12 22 7 12 2" />
-      <polyline points="2 17 12 22 22 17" />
-      <polyline points="2 12 12 17 22 12" />
-    </svg>
-  ),
-};
-
-const AchievementIcon = ({ name }) => {
-  const Icon = ACHIEVEMENT_ICONS[name];
-  return Icon ? <Icon /> : (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="8" x2="12" y2="12" />
-      <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
+// 売上の推移（6か月）。今月を濃い色で出す
+const RevenueBars = ({ history }) => {
+  const max = Math.max(...history.map((h) => h.revenue || 0), 1);
+  const label = history
+    .map((h) => `${monthNumber(h.month)}月 ${h.revenue === null ? '未入力' : formatYen(h.revenue)}`)
+    .join('、');
+  return (
+    <div className={styles.bars} role="img" aria-label={`売上の推移：${label}`}>
+      {history.map((h, i) => (
+        <div key={h.month} className={styles.barCol}>
+          <div className={styles.barTrack}>
+            <span
+              className={`${styles.bar} ${i === history.length - 1 ? styles.barCurrent : ''}`}
+              style={{ height: h.revenue ? `${Math.max((h.revenue / max) * 100, 5)}%` : '2px' }}
+            />
+          </div>
+          <span className={styles.barMonth}>{monthNumber(h.month)}月</span>
+        </div>
+      ))}
+    </div>
   );
 };
 
-// ── Component ────────────────────────────────────────────────────────────────
+RevenueBars.propTypes = { history: PropTypes.arrayOf(PropTypes.object).isRequired };
+
+const Stat = ({ label, value, sub }) => (
+  <div className={styles.stat}>
+    <div className={styles.statLabel}>{label}</div>
+    <div className={`${styles.statValue} ${value === '—' || value === '未入力' ? styles.statEmpty : ''}`}>{value}</div>
+    <div className={styles.statSub}>{sub || '\u00a0'}</div>
+  </div>
+);
+
+Stat.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.string.isRequired, sub: PropTypes.node };
+
+const ProductRow = ({ product, currentMonth, missing, diagnosing, onDiagnose }) => {
+  const m = product.metrics;
+  const oldMonth = m && m.month !== currentMonth ? `${monthNumber(m.month)}月の数字` : null;
+  const reviews = (() => {
+    if (product.product_type !== 'ios_app') return <Stat label="レビュー" value="—" sub="App Storeのみ" />;
+    if (!product.reviews) return <Stat label="レビュー" value="—" sub="診断すると表示" />;
+    return (
+      <Stat
+        label="レビュー"
+        value={`${formatNumber(product.reviews.count)}件`}
+        sub={product.reviews.average ? `★${product.reviews.average}` : null}
+      />
+    );
+  })();
+  const diagnosis = product.diagnosis;
+  const meta = [TYPE_LABELS[product.product_type], genreLabel(product.genre)].filter(Boolean).join('・');
+
+  return (
+    <div className={styles.row}>
+      <div className={styles.product}>
+        <AppIcon name={product.title || ''} iconUrl={product.icon_url} seed={product.id} size={40} />
+        <div className={styles.productName}>
+          <Link to={`/post/${product.id}`}>{product.title}</Link>
+          <div className={styles.meta}>{meta}</div>
+        </div>
+      </div>
+
+      <RevenueBars history={product.revenue_history} />
+
+      <div className={styles.stats}>
+        <Stat
+          label="月の売上"
+          value={m?.revenue !== null && m?.revenue !== undefined ? formatYen(m.revenue) : '未入力'}
+          sub={oldMonth || <Change value={m?.revenue_change} />}
+        />
+        <Stat
+          label="ユーザー"
+          value={m?.users_count !== null && m?.users_count !== undefined ? `${formatNumber(m.users_count)}人` : '未入力'}
+          sub={oldMonth || <Change value={m?.users_change} />}
+        />
+        {reviews}
+      </div>
+
+      <div className={styles.next}>
+        <div className={styles.nextLabel}>
+          次にやること
+          {diagnosis && <span>{formatRelativeTime(diagnosis.completed_at)}に診断</span>}
+        </div>
+        <p className={styles.nextText}>
+          {!diagnosis && 'まだAI診断していません。診断すると、似たアプリと比べた改善点が分かります。'}
+          {diagnosis?.stale && '前回の診断から1か月以上たっています。再診断で今の状態を確かめましょう。'}
+          {diagnosis && !diagnosis.stale && (diagnosis.next_action || '大きな問題は見つかっていません。')}
+        </p>
+        <div className={styles.actions}>
+          {product.can_diagnose ? (
+            <button type="button" className={styles.action} onClick={() => onDiagnose(product.id)} disabled={diagnosing}>
+              {diagnosis ? <RefreshCw size={14} aria-hidden="true" /> : <Search size={14} aria-hidden="true" />}
+              {diagnosing ? '受付中...' : diagnosis ? '再診断' : 'AI診断する'}
+            </button>
+          ) : (
+            <Link to={editMetricsPath(product.id)} className={styles.action}>
+              <Search size={14} aria-hidden="true" />
+              URLを登録して診断
+            </Link>
+          )}
+          <Link to={editMetricsPath(product.id)} className={`${styles.action} ${missing ? styles.actionAttention : ''}`}>
+            <Pencil size={14} aria-hidden="true" />
+            今月の数字
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+ProductRow.propTypes = {
+  product: PropTypes.object.isRequired,
+  currentMonth: PropTypes.string.isRequired,
+  missing: PropTypes.bool.isRequired,
+  diagnosing: PropTypes.bool.isRequired,
+  onDiagnose: PropTypes.func.isRequired,
+};
+
+const STATUS = {
+  waiting: { label: '回答待ち', className: 'chipWaiting' },
+  answered: { label: null, className: 'chipAnswered' },
+  solved: { label: '解決済み', className: 'chipSolved' },
+};
+
+const ConsultationRow = ({ consultation }) => {
+  const status = STATUS[consultation.status] || STATUS.waiting;
+  return (
+    <Link to={`/consultations/${consultation.id}`} className={styles.consultation}>
+      <span className={`${styles.chip} ${styles[status.className]}`}>
+        {consultation.status === 'solved' && <Check size={12} strokeWidth={3} aria-hidden="true" />}
+        {status.label || `回答 ${consultation.answers_count}件`}
+      </span>
+      <span className={styles.consultationBody}>
+        <span className={styles.consultationTitle}>{consultation.title}</span>
+        {consultation.app_name && <span className={styles.meta}>{consultation.app_name}のAI診断結果について</span>}
+      </span>
+      <span className={styles.meta}>{formatRelativeTime(consultation.created_at)}</span>
+    </Link>
+  );
+};
+
+ConsultationRow.propTypes = { consultation: PropTypes.object.isRequired };
+
 const Dashboard = () => {
   const { id } = useParams();
-  const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [state, setState] = useState({ loading: true, data: null, error: null });
+  const [diagnosingId, setDiagnosingId] = useState(null);
+  const [actionError, setActionError] = useState('');
+
+  // ダッシュボードは本人だけのページ。ほかの人のIDで開いたら自分のページに移る
+  useEffect(() => {
+    if (user?.id && id && String(user.id) !== String(id)) navigate(`/dashboard/${user.id}`, { replace: true });
+  }, [user?.id, id, navigate]);
+
+  const load = useCallback(async () => {
+    setState((prev) => ({ ...prev, loading: true, error: null }));
+    try {
+      setState({ loading: false, data: await fetchDashboard(), error: null });
+    } catch (error) {
+      setState({ loading: false, data: null, error: error.message });
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        setLoading(true);
-        const data = await fetchUserDashboard(id);
-        setDashboardData(data);
-        setError(null);
-      } catch (error) {
-        console.error('Dashboard data fetch error:', error);
-        setError('ダッシュボードデータの取得に失敗しました');
-      } finally {
-        setLoading(false);
-      }
-    };
+    load();
+  }, [load]);
 
-    if (id) {
-      fetchDashboardData();
+  const diagnose = async (postId) => {
+    setDiagnosingId(postId);
+    setActionError('');
+    try {
+      const diagnosis = await createDiagnosis({ postId });
+      navigate(`/diagnosis/${diagnosis.token}`);
+    } catch (error) {
+      setActionError(error.message);
+      setDiagnosingId(null);
     }
-  }, [id]);
-
-  if (loading) {
-    return (
-      <div className={styles.loadingWrapper}>
-        <div className={styles.spinner} />
-        <p>読み込み中...</p>
-      </div>
-    );
-  }
-
-  if (error || !dashboardData) {
-    return (
-      <div className={styles.loadingWrapper}>
-        <p className={styles.errorText}>{error || 'データが見つかりません'}</p>
-      </div>
-    );
-  }
-
-  const { user, statistics, gamification, recent_posts } = dashboardData;
-
-  const formatDate = (dateString) => {
-    if (!dateString) return 'なし';
-    return new Date(dateString).toLocaleDateString('ja-JP', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
   };
 
-  const totalPosts = statistics?.total_posts ?? 0;
+  if (state.loading) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.skeleton} aria-hidden="true" />
+        <p className={styles.visuallyHidden} role="status">読み込み中</p>
+      </div>
+    );
+  }
+
+  if (state.error) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.empty} role="alert">
+          <p>{state.error}</p>
+          <button type="button" className={styles.primary} onClick={load}>もう一度読み込む</button>
+        </div>
+      </div>
+    );
+  }
+
+  const { month, totals, products, missing_metrics: missing, consultation_summary: cs, consultations } = state.data;
+  const missingIds = new Set(missing.map((p) => p.id));
+  const totalsMonth = monthNumber(totals.month);
+  const currentYear = String(month).slice(0, 4);
 
   return (
     <div className={styles.page}>
-      {/* ── Profile Hero ── */}
-      <section className={styles.hero}>
-        <div className={styles.heroBg} />
-        <div className={styles.heroInner}>
-          <div className={styles.avatarWrapper}>
-            {user.remote_avatar_url
-              ? <img src={user.remote_avatar_url} alt={user.name} className={styles.avatar} />
-              : <div className={styles.avatarFallback}>{user.name?.[0]}</div>
-            }
-            <div className={styles.onlineDot} />
-          </div>
-          <div className={styles.heroMeta}>
-            <h1 className={styles.heroName}>{user.name}</h1>
-            <p className={styles.heroSub}>Developer</p>
-          </div>
-          <div className={styles.heroStats}>
-            <div className={styles.heroStatItem}>
-              <span className={styles.heroStatValue}>{totalPosts}</span>
-              <span className={styles.heroStatLabel}>投稿</span>
-            </div>
-            <div className={styles.heroStatDivider} />
-            <div className={styles.heroStatItem}>
-              <span className={styles.heroStatValue}>{gamification?.level ?? 1}</span>
-              <span className={styles.heroStatLabel}>レベル</span>
-            </div>
-            <div className={styles.heroStatDivider} />
-            <div className={styles.heroStatItem}>
-              <span className={styles.heroStatValue}>
-                {gamification?.achievements?.filter(a => a.unlocked).length ?? 0}
-              </span>
-              <span className={styles.heroStatLabel}>実績</span>
-            </div>
-          </div>
+      <div className={styles.titleRow}>
+        <h1 className={styles.title}>ダッシュボード</h1>
+        <span className={styles.meta}>{currentYear}年{monthNumber(month)}月</span>
+      </div>
+
+      {missing.length > 0 && (
+        <div className={styles.banner} role="status">
+          <p>
+            <strong>{missing.slice(0, 2).map((p) => p.title).join('、')}</strong>
+            {missing.length > 2 && ` ほか${missing.length - 2}件`}
+            の{monthNumber(month)}月の売上・ユーザー数がまだ入力されていません
+          </p>
+          <Link to={editMetricsPath(missing[0].id)} className={styles.primary}>入力する</Link>
         </div>
+      )}
+
+      <div className={styles.tiles}>
+        <SummaryTile
+          label={`${totalsMonth}月の売上（合計）`}
+          value={totals.revenue === null ? '—' : formatYen(totals.revenue)}
+          sub={<Change value={totals.revenue_change} />}
+        />
+        <SummaryTile
+          label={`${totalsMonth}月のユーザー（合計）`}
+          value={totals.users_count === null ? '—' : `${formatNumber(totals.users_count)}人`}
+          sub={<Change value={totals.users_change} />}
+        />
+        <SummaryTile
+          label="レビュー（合計）"
+          value={totals.reviews_count === null ? '—' : `${formatNumber(totals.reviews_count)}件`}
+          sub={totals.rating_average ? `平均 ★${totals.rating_average}` : null}
+        />
+        <SummaryTile
+          label="回答が付いた相談"
+          value={`${cs.answered_count}件`}
+          sub={cs.waiting_count > 0 ? `回答待ち ${cs.waiting_count}件` : null}
+        />
+      </div>
+
+      {actionError && <p className={styles.error} role="alert">{actionError}</p>}
+
+      <section className={styles.card} aria-labelledby="my-products">
+        <div className={styles.cardHead}>
+          <h2 id="my-products" className={styles.cardTitle}>マイプロダクト</h2>
+          <Link to="/posts/new" className={styles.textLink}>＋ プロダクトを投稿</Link>
+        </div>
+        {products.length === 0 ? (
+          <div className={styles.emptyInCard}>
+            <p>まだプロダクトを投稿していません</p>
+            <Link to="/posts/new" className={styles.primary}>プロダクトを投稿する</Link>
+          </div>
+        ) : (
+          <>
+            <div className={styles.columns} aria-hidden="true">
+              <span>プロダクト</span>
+              <span>売上（6か月）</span>
+              <span>いちばん新しい月の数字</span>
+              <span>AI診断</span>
+            </div>
+            {products.map((product) => (
+              <ProductRow
+                key={product.id}
+                product={product}
+                currentMonth={month}
+                missing={missingIds.has(product.id)}
+                diagnosing={diagnosingId === product.id}
+                onDiagnose={diagnose}
+              />
+            ))}
+          </>
+        )}
       </section>
 
-      <div className={styles.body}>
-        {/* ── Achievements ── */}
-        <section className={styles.card}>
-          <div className={styles.cardHeader}>
-            <div className={styles.cardTitleGroup}>
-              <span className={styles.cardTitleIcon}><IconTrophy /></span>
-              <h2 className={styles.cardTitle}>アチーブメント</h2>
-            </div>
-            <span className={styles.cardBadge}>
-              {gamification?.achievements?.filter(a => a.unlocked).length ?? 0}
-              &nbsp;/&nbsp;
-              {gamification?.achievements?.length ?? 0}
-            </span>
+      <section className={styles.card} aria-labelledby="my-consultations">
+        <div className={`${styles.cardHead} ${styles.cardHeadBorder}`}>
+          <h2 id="my-consultations" className={styles.cardTitle}>自分の相談</h2>
+          <Link to="/home?tab=consultations" className={styles.textLink}>みんなの相談を見る</Link>
+        </div>
+        {consultations.length === 0 ? (
+          <div className={styles.emptyInCard}>
+            <p>まだ相談していません</p>
           </div>
-          <div className={styles.achievements}>
-            {gamification?.achievements?.map((a, i) => (
-              <div key={i} className={`${styles.achievement} ${a.unlocked ? styles.achievementOn : styles.achievementOff}`}>
-                <span className={styles.achievementIcon}>
-                  <AchievementIcon name={a.name} />
-                </span>
-                <div className={styles.achievementBody}>
-                  <p className={styles.achievementName}>{a.name}</p>
-                  <p className={styles.achievementDesc}>{a.description}</p>
-                </div>
-                {a.unlocked && (
-                  <span className={styles.achievementCheck}>
-                    <IconCheck />
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ── Recent Posts ── */}
-        <section className={styles.card}>
-          <div className={styles.cardHeader}>
-            <div className={styles.cardTitleGroup}>
-              <span className={styles.cardTitleIcon}><IconGrid /></span>
-              <h2 className={styles.cardTitle}>投稿したプロダクト</h2>
-            </div>
-            <span className={styles.cardBadge}>{recent_posts.length} 件</span>
-          </div>
-          <div className={styles.posts}>
-            {recent_posts.length === 0 && (
-              <p className={styles.empty}>まだ投稿はありません</p>
-            )}
-            {recent_posts.map((post) => (
-              <Link key={post.id} to={`/post/${post.id}`} className={styles.postCard}>
-                {post.image_url && (
-                  <div className={styles.postThumb}>
-                    <img src={post.image_url} alt={post.title} />
-                  </div>
-                )}
-                <div className={styles.postBody}>
-                  <h3 className={styles.postTitle}>{post.title}</h3>
-                  {post.description && (
-                    <p className={styles.postDesc}>
-                      {post.description.length > 80
-                        ? post.description.substring(0, 80) + '…'
-                        : post.description}
-                    </p>
-                  )}
-                  <div className={styles.postFooter}>
-                    <div className={styles.postTags}>
-                      {post.tags.slice(0, 3).map((tag) => (
-                        <span key={tag.id} className={styles.tag}>{tag.name}</span>
-                      ))}
-                      {post.tags.length > 3 && (
-                        <span className={styles.tagMore}>+{post.tags.length - 3}</span>
-                      )}
-                    </div>
-                    <time className={styles.postDate}>{formatDate(post.created_at)}</time>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      </div>
+        ) : (
+          consultations.map((c) => <ConsultationRow key={c.id} consultation={c} />)
+        )}
+      </section>
     </div>
   );
 };

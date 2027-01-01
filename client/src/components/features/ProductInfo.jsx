@@ -11,9 +11,10 @@ import { createDiagnosis } from '@/api/diagnosisApi';
 import styles from './ProductInfo.module.scss';
 
 // プロダクトの種類とリンクを表示し、投稿者本人には編集フォームを出す
-const ProductInfo = ({ post, isOwner, onUpdated }) => {
+const ProductInfo = ({ post, isOwner, onUpdated, initialEditing = false }) => {
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+  // ダッシュボードの「今月の数字」から来たときは、最初から編集を開く
+  const [editing, setEditing] = useState(initialEditing && isOwner);
   const [diagnosing, setDiagnosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -135,6 +136,7 @@ ProductInfo.propTypes = {
   }).isRequired,
   isOwner: PropTypes.bool.isRequired,
   onUpdated: PropTypes.func.isRequired,
+  initialEditing: PropTypes.bool,
 };
 
 export default ProductInfo;

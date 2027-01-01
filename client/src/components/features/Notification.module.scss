@@ -65,6 +65,19 @@
   transform: translateY(0);
 }
 
+// スマホ幅では画面の左右いっぱいに出す（閉じているときに画面の外へはみ出して横スクロールが出ないように）
+@media (max-width: 600px) {
+  .notificationDropdown {
+    position: fixed;
+    top: 72px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+    margin-top: 0;
+  }
+}
+
 .notificationHeader {
   display: flex;
   justify-content: space-between;

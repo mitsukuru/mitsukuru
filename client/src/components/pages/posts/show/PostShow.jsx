@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { fetchPost } from '../../../../api/postApi';
 import { 
   fetchRepositoryDetails, 
@@ -23,6 +23,7 @@ import useAuth from '@/hooks/useAuth';
 
 const PostShow = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const { user: currentUser } = useAuth();
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -262,6 +263,7 @@ const PostShow = () => {
             post={post}
             isOwner={Boolean(currentUser && post.user && currentUser.id === post.user.id)}
             onUpdated={(updated) => setPost((prev) => ({ ...prev, ...updated, all_images: prev.all_images, user: prev.user }))}
+            initialEditing={searchParams.get('edit') === 'product'}
           />
         </div>
         
