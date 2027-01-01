@@ -9,26 +9,25 @@
 .bell {
   position: relative;
   display: inline-flex;
-  margin-right: 12px; // 未読の数が「通知」の文字にかぶらないように
 }
 
-// 未読の数。ベルの右上に小さく出す
+// 未読の数。ベルの右上に小さく出す。1桁なら正円、2桁以上は横に伸びる
 .notificationBadge {
   position: absolute;
   top: -8px;
-  left: 10px;
-  min-width: 16px;
-  height: 16px;
+  right: -8px; // 桁が増えたらベル側に伸ばし、「通知」の文字にかからないようにする
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
   border: 2px solid #ffffff;
-  border-radius: 999px;
+  border-radius: 9px;
   background-color: #dc2626;
   color: #ffffff;
   font-size: 10px;
   font-weight: 700;
-  line-height: 12px;
+  line-height: 14px;
   text-align: center;
-  box-sizing: content-box;
 }
 
 .visuallyHidden {
