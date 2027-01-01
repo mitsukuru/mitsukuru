@@ -233,7 +233,7 @@ const Dashboard = () => {
     );
   }
 
-  const { month, totals, products, missing_metrics: missing, consultation_summary: cs, consultations } = state.data;
+  const { month, totals, products, missing_metrics: missing, consultations } = state.data;
   const missingIds = new Set(missing.map((p) => p.id));
   const totalsMonth = monthNumber(totals.month);
   const currentYear = String(month).slice(0, 4);
@@ -271,11 +271,6 @@ const Dashboard = () => {
           label="レビュー（合計）"
           value={totals.reviews_count === null ? '—' : `${formatNumber(totals.reviews_count)}件`}
           sub={totals.rating_average ? `平均 ★${totals.rating_average}` : null}
-        />
-        <SummaryTile
-          label="回答が付いた相談"
-          value={`${cs.answered_count}件`}
-          sub={cs.waiting_count > 0 ? `回答待ち ${cs.waiting_count}件` : null}
         />
       </div>
 
