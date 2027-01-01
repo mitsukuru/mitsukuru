@@ -1,36 +1,118 @@
-/* Header Icon Buttons */
-.headerIconButton {
+/* 左側：ロゴと上部メニュー */
+.left {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.05);
+  gap: 24px;
+  min-width: 0;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+// メニューの1項目（通知のボタンにも使う）
+.navItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
   border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-decoration: none;
+  border-radius: 8px;
+  background: none;
   color: #374151;
-  position: relative;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.05);
+    color: #111827;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #c2410c;
+    outline-offset: 2px;
+  }
 }
 
-.headerIconButton:hover {
-  background: rgba(0, 0, 0, 0.1);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+.navItemCurrent {
+  background: rgba(0, 0, 0, 0.06);
+  color: #111827;
+  font-weight: 600;
 }
 
-.headerIconButton:active {
-  transform: translateY(0);
-}
-
-.iconWrapper {
-  display: flex;
+// .menu a（全体のスタイル）より優先させる
+:global(.menu) a.postButton {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border: none;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: #9a3412;
+    transform: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #c2410c;
+    outline-offset: 2px;
+  }
+}
+
+// 画面が狭いときは、メニューと投稿ボタンを文字なしのアイコンだけにする
+@media (max-width: 900px) {
+  .left {
+    gap: 8px;
+  }
+
+  .navItem {
+    padding: 8px;
+  }
+
+  .navLabel,
+  .postLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  :global(.menu) a.postButton {
+    padding: 8px 10px;
+  }
+}
+
+// スマホ幅では、ロゴとアバターを少し小さくして1行に収める
+@media (max-width: 600px) {
+  .left :global(.logo) {
+    width: 96px;
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .userProfile .avatarIcon {
+    width: 2rem;
+    height: 2rem;
+  }
 }
 
 .avatarIcon {
