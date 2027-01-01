@@ -147,17 +147,38 @@
   visibility: hidden;
   transform: translateY(-10px);
   transition: all 0.2s ease-in-out;
+  overflow: hidden;
 }
 
-.userProfile:hover .userDropdown {
+.userDropdownOpen {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
 }
 
-.userDropdown a,
+.avatarButton {
+  display: flex;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #c2410c;
+    outline-offset: 2px;
+  }
+}
+
+// .menu a（全体のスタイル）より優先させる
+:global(.menu) .userDropdown a,
 .userDropdown button {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  border-radius: 0;
+  font-weight: 400;
   padding: 12px 16px;
   text-decoration: none;
   color: #374151;
@@ -173,9 +194,11 @@
   width: 100%;
 }
 
-.userDropdown a:hover,
+:global(.menu) .userDropdown a:hover,
 .userDropdown button:hover {
   background-color: #f3f4f6;
+  border-color: transparent;
+  transform: none;
 }
 
 .logoutButton {
