@@ -3,14 +3,14 @@ import styles from './Header.module.scss';
 import logo from '@/assets/mitsukuru-removebg-preview.png';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Search, SquarePen, User } from 'lucide-react';
+import { Home, Stethoscope, SquarePen, User } from 'lucide-react';
 import Notification from '@/components/features/Notification';
 import useAuth from '@/hooks/useAuth';
 
 // 上部メニュー（ホーム・AI診断）。通知は最後に並べる。相談はユーザーアイコンのメニューにある。
 const NAV_ITEMS = [
   { key: 'home', label: 'ホーム', to: '/home', Icon: Home },
-  { key: 'diagnosis', label: 'AI診断', to: '/diagnosis', Icon: Search },
+  { key: 'diagnosis', label: 'AI診断', to: '/diagnosis', Icon: Stethoscope },
 ];
 
 // 今いるページに当たるメニュー
