@@ -71,7 +71,7 @@ const ProductCard = ({ product }) => {
         <div className={styles.head}>
           <AppIcon name={product.title || ''} iconUrl={product.icon_url} seed={product.id} />
           <div className={styles.nameBlock}>
-            <Link to={`/posts/${product.id}`} className={styles.name}>
+            <Link to={`/post/${product.id}`} className={styles.name}>
               {product.title}
             </Link>
             {meta && <div className={styles.meta}>{meta}</div>}
